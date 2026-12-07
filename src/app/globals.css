@@ -1,0 +1,66 @@
+@import "tailwindcss";
+
+:root {
+  --background: #faf7f2;
+  --surface: #ffffff;
+  --surface-subtle: #f3ede3;
+  --foreground: #2a2521;
+  --muted: #6b625b;
+  --border: #e5ddd0;
+  --accent: #ad4822;
+  --accent-foreground: #faf7f2;
+  --good: #296930;
+  --bad: #a8382a;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #171513;
+    --surface: #211e1b;
+    --surface-subtle: #2a2622;
+    --foreground: #f2ece4;
+    --muted: #a69d94;
+    --border: #332e29;
+    --accent: #e07a52;
+    --accent-foreground: #171513;
+    --good: #6bc477;
+    --bad: #e57a6d;
+  }
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-surface: var(--surface);
+  --color-surface-subtle: var(--surface-subtle);
+  --color-foreground: var(--foreground);
+  --color-muted: var(--muted);
+  --color-border: var(--border);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-good: var(--good);
+  --color-bad: var(--bad);
+  --font-serif: "Gowun Batang", "Hiragino Mincho ProN", "Yu Mincho", Georgia, serif;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, system-ui,
+    "Hiragino Sans", "Noto Sans JP", sans-serif;
+  overscroll-behavior-y: none;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+@utility no-scrollbar {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}

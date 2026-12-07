@@ -1,0 +1,115 @@
+import type { Language } from "./schemas";
+
+const HIRAGANA_KATAKANA_RE = /[\u3040-\u309F\u30A0-\u30FF\u31F0-\u31FF]/g;
+const HANGUL_RE = /[\uAC00-\uD7A3\u3131-\u318E]/g;
+const CJK_IDEOGRAPH_RE = /[\u4E00-\u9FFF]/g;
+const LATIN_RE = /[A-Za-z]/g;
+
+/**
+ * Deterministic script-based language detector for Korean, English, and Japanese texts.
+ */
+export function detectLanguage(text: string): Language {
+  const sample = text.slice(0, 4000);
+  const kanaCount = (sample.match(HIRAGANA_KATAKANA_RE) ?? []).length;
+  const hangulCount = (sample.match(HANGUL_RE) ?? []).length;
+  const cjkCount = (sample.match(CJK_IDEOGRAPH_RE) ?? []).length;
+  const latinCount = (sample.match(LATIN_RE) ?? []).length;
+
+  if (kanaCount >= 2 && kanaCount + cjkCount > hangulCount) {
+    return "ja";
+  }
+  if (hangulCount > 0 && hangulCount * 2 >= latinCount) {
+    return "ko";
+  }
+  if (cjkCount >= 4 && hangulCount === 0 && cjkCount * 2 >= latinCount) {
+    return "ja";
+  }
+  if (latinCount > 0) {
+    return "en";
+  }
+  return "ko";
+}
+
+/**
+ * Normalizes raw pasted/OCR/extracted article body into clean paragraphs.
+ */
+export function splitParagraphs(raw: string): string[] {
+  const normalized = raw.replace(/\r\n?/g, "\n").trim();
+  if (!normalized) return [];
+
+  const doubleSplit = normalized
+    .split(/\n\s*\n+/)
+    .map((block) => block.replace(/[ \t]+\n/g, "\n").replace(/\n+/g, " ").replace(/[ \t]{2,}/g, " ").trim())
+    .filter(Boolean);
+
+  if (doubleSplit.length > 1) {
+    return doubleSplit;
+  }
+
+  // Single block with single line breaks (common in copied columns or exam PDFs)
+  const singleLines = normalized
+    .split(/\n+/)
+    .map((l) => l.replace(/[ \t]{2,}/g, " ").trim())
+    .filter(Boolean);
+
+  if (singleLines.length <= 1) {
+    return singleLines;
+  }
+
+  // Group short wrapped lines (<55 chars without terminal punctuation) or keep paragraph lines
+  const merged: string[] = [];
+  let buffer = "";
+  const endsSentence = /[.?!。？！"”」』)\]]$/;
+
+  for (const line of singleLines) {
+    if (!buffer) {
+      buffer = line;
+      continue;
+    }
+    if (buffer.length >= 60 && endsSentence.test(buffer)) {
+      merged.push(buffer);
+      buffer = line;
+    } else {
+      const joiner = /[\u3040-\u30FF\u4E00-\u9FFF]$/.test(buffer) ? "" : " ";
+      buffer = `${buffer}${joiner}${line}`;
+    }
+  }
+  if (buffer) merged.push(buffer);
+  return merged;
+}
+
+/**
+ * Derives a concise fallback article title when none is provided explicitly.
+ */
+export function deriveTitleFromText(raw: string, fallback = "제목 없는 글"): string {
+  const firstLine = raw
+    .replace(/\r\n?/g, "\n")
+    .split("\n")
+    .map((l) => l.replace(/^#+\s*/, "").trim())
+    .find(Boolean);
+
+  if (!firstLine) return fallback;
+
+  const firstSentence = firstLine.split(/(?<=[.?!。？！])\s+/)[0]?.trim() || firstLine;
+  if (firstSentence.length <= 56) return firstSentence;
+  return `${firstSentence.slice(0, 55).trim()}…`;
+}
+
+/**
+ * Extracts the sentence surrounding `target` inside `paragraph` for SRS card context.
+ */
+export function extractContextSentence(paragraph: string, target: string): string {
+  const cleanParagraph = paragraph.trim();
+  const cleanTarget = target.trim();
+  if (!cleanParagraph) return cleanTarget;
+  if (!cleanTarget) return cleanParagraph.slice(0, 240);
+
+  const sentences = cleanParagraph
+    .split(/(?<=[.?!。？！])\s*/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+  const found = sentences.find((s) => s.toLowerCase().includes(cleanTarget.toLowerCase()));
+  const chosen = found ?? cleanParagraph;
+  return chosen.length <= 280 ? chosen : `${chosen.slice(0, 277)}…`;
+}

@@ -1,0 +1,507 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { getAIProvider, toKoreanAIErrorMessage } from "@/ai";
+import {
+  AnnotationKindSchema,
+  CardTypeSchema,
+  LanguageSchema,
+  OutputTypeSchema,
+  SourceTypeSchema,
+  type Annotation,
+  type AnnotationKind,
+  type CardType,
+  type Language,
+  type OutputType,
+  type OutputWithFeedback,
+  type ReferencePoints,
+  type SourceType,
+  type SrsCard,
+} from "@/domain/schemas";
+import { scheduleCardReview, type SrsRating } from "@/domain/srs";
+import { toSeoulDateString } from "@/domain/stats";
+import { deriveTitleFromText, detectLanguage, splitParagraphs } from "@/domain/text";
+import { fetchAndExtractUrl, type ExtractedUrlArticle } from "@/lib/extract-url";
+import { createClient } from "@/lib/supabase/server";
+import { requireUser } from "./auth";
+import {
+  mapAnnotationRow,
+  mapArticleRow,
+  mapCardRow,
+  mapFeedbackRow,
+} from "./rows";
+
+export type ActionResult<T> =
+  | { ok: true; data: T }
+  | { ok: false; error: string };
+
+export async function extractUrlAction(rawUrl: string): Promise<ActionResult<ExtractedUrlArticle>> {
+  await requireUser();
+  try {
+    const extracted = await fetchAndExtractUrl(rawUrl);
+    return { ok: true, data: extracted };
+  } catch (err) {
+    const message = err instanceof Error ? err.message : "웹페이지를 가져오지 못했어요.";
+    return { ok: false, error: message };
+  }
+}
+
+export async function extractOcrAction(input: {
+  mimeType: string;
+  base64: string;
+  hint?: string;
+}): Promise<ActionResult<{ title: string; text: string; language: Language }>> {
+  await requireUser();
+  if (!input.base64 || input.base64.length > 1_600_000) {
+    return { ok: false, error: "이미지 크기가 너무 크거나 비어 있어요." };
+  }
+  try {
+    const ai = getAIProvider();
+    const extracted = await ai.extractOcrText({
+      image: { mimeType: input.mimeType || "image/jpeg", base64: input.base64 },
+      hint: input.hint,
+    });
+    return { ok: true, data: extracted };
+  } catch (err) {
+    return { ok: false, error: toKoreanAIErrorMessage(err) };
+  }
+}
+
+export async function createArticleAction(input: {
+  title?: string;
+  sourceType: SourceType;
+  sourceUrl?: string | null;
+  sourceLabel?: string | null;
+  language?: Language;
+  rawText: string;
+  tags?: string[];
+  examCommentary?: string;
+}): Promise<ActionResult<{ articleId: string }>> {
+  const user = await requireUser();
+  const paragraphs = splitParagraphs(input.rawText);
+  if (paragraphs.length === 0) {
+    return { ok: false, error: "본문 내용을 입력해 주세요." };
+  }
+
+  const sourceType = SourceTypeSchema.catch("paste").parse(input.sourceType);
+  const language = input.language
+    ? LanguageSchema.catch("ko").parse(input.language)
+    : detectLanguage(input.rawText);
+  const title = (input.title?.trim() || deriveTitleFromText(input.rawText)).slice(0, 160);
+  const tags = (input.tags ?? [])
+    .map((t) => t.trim())
+    .filter(Boolean)
+    .slice(0, 8);
+
+  let referencePoints: ReferencePoints | null = null;
+  if (sourceType === "exam" && input.examCommentary?.trim()) {
+    const lines = splitParagraphs(input.examCommentary.trim());
+    referencePoints = {
+      centralThesis: lines[0].slice(0, 600),
+      keyPoints: lines.slice(0, 5).map((l) => l.slice(0, 400)),
+      modelSummary: input.examCommentary.trim().slice(0, 1500),
+      origin: "exam",
+    };
+  }
+
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("articles")
+    .insert({
+      user_id: user.id,
+      title,
+      source_type: sourceType,
+      source_url: input.sourceUrl?.trim() || null,
+      source_label: input.sourceLabel?.trim() || null,
+      language,
+      paragraphs,
+      tags,
+      reference_points: referencePoints,
+    })
+    .select("id")
+    .single();
+
+  if (error || !data) {
+    console.error("[createArticleAction]", error?.message);
+    return { ok: false, error: "글을 저장하지 못했어요. 잠시 후 다시 시도해 주세요." };
+  }
+
+  revalidatePath("/today");
+  revalidatePath("/archive");
+  return { ok: true, data: { articleId: String(data.id) } };
+}
+
+export async function updateParagraphAction(input: {
+  articleId: string;
+  paragraphIndex: number;
+  text: string;
+}): Promise<ActionResult<{ paragraphs: string[] }>> {
+  await requireUser();
+  const clean = input.text.trim();
+  if (!clean) {
+    return { ok: false, error: "문단 내용은 비워 둘 수 없어요." };
+  }
+
+  const supabase = await createClient();
+  const { data: existing, error: fetchErr } = await supabase
+    .from("articles")
+    .select("paragraphs")
+    .eq("id", input.articleId)
+    .single();
+
+  if (fetchErr || !existing) {
+    return { ok: false, error: "글을 찾지 못했어요." };
+  }
+
+  const paragraphs = Array.isArray(existing.paragraphs)
+    ? existing.paragraphs.filter((p): p is string => typeof p === "string")
+    : [];
+
+  if (input.paragraphIndex < 0 || input.paragraphIndex >= paragraphs.length) {
+    return { ok: false, error: "유효하지 않은 문단 번호예요." };
+  }
+
+  const updated = [...paragraphs];
+  updated[input.paragraphIndex] = clean;
+
+  const { error } = await supabase
+    .from("articles")
+    .update({ paragraphs: updated, updated_at: new Date().toISOString() })
+    .eq("id", input.articleId);
+
+  if (error) {
+    return { ok: false, error: "문단 수정 내용을 저장하지 못했어요." };
+  }
+
+  revalidatePath(`/articles/${input.articleId}`);
+  return { ok: true, data: { paragraphs: updated } };
+}
+
+export async function deleteArticleAction(articleId: string): Promise<ActionResult<null>> {
+  await requireUser();
+  const supabase = await createClient();
+  const { error } = await supabase.from("articles").delete().eq("id", articleId);
+  if (error) {
+    return { ok: false, error: "글을 삭제하지 못했어요." };
+  }
+  revalidatePath("/today");
+  revalidatePath("/archive");
+  return { ok: true, data: null };
+}
+
+export async function addAnnotationAction(input: {
+  articleId: string;
+  paragraphIndex: number;
+  quoteText: string;
+  prefixText: string;
+  suffixText: string;
+  kind: AnnotationKind;
+  note: string;
+}): Promise<ActionResult<Annotation>> {
+  const user = await requireUser();
+  const note = input.note.trim();
+  if (!note) {
+    return { ok: false, error: "여백에 남길 생각을 입력해 주세요." };
+  }
+  const kind = AnnotationKindSchema.catch("thought").parse(input.kind);
+
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("annotations")
+    .insert({
+      user_id: user.id,
+      article_id: input.articleId,
+      paragraph_index: Math.max(0, Math.floor(input.paragraphIndex)),
+      quote_text: input.quoteText.slice(0, 1000),
+      prefix_text: input.prefixText.slice(0, 80),
+      suffix_text: input.suffixText.slice(0, 80),
+      kind,
+      note: note.slice(0, 2000),
+    })
+    .select("*")
+    .single();
+
+  if (error || !data) {
+    console.error("[addAnnotationAction]", error?.message);
+    return { ok: false, error: "여백 메모를 저장하지 못했어요." };
+  }
+
+  revalidatePath(`/articles/${input.articleId}`);
+  revalidatePath("/archive");
+  return { ok: true, data: mapAnnotationRow(data) };
+}
+
+export async function deleteAnnotationAction(input: {
+  annotationId: string;
+  articleId: string;
+}): Promise<ActionResult<null>> {
+  await requireUser();
+  const supabase = await createClient();
+  const { error } = await supabase.from("annotations").delete().eq("id", input.annotationId);
+  if (error) {
+    return { ok: false, error: "메모를 삭제하지 못했어요." };
+  }
+  revalidatePath(`/articles/${input.articleId}`);
+  revalidatePath("/archive");
+  return { ok: true, data: null };
+}
+
+export async function explainVocabAction(input: {
+  term: string;
+  contextSentence: string;
+  articleLanguage: Language;
+}): Promise<ActionResult<{ meaningKo: string; nuanceKo: string }>> {
+  await requireUser();
+  try {
+    const ai = getAIProvider();
+    const res = await ai.explainVocabulary(input);
+    return { ok: true, data: res };
+  } catch (err) {
+    return { ok: false, error: toKoreanAIErrorMessage(err) };
+  }
+}
+
+export async function createCardAction(input: {
+  articleId: string | null;
+  cardType: CardType;
+  language: Language;
+  frontText: string;
+  backText: string;
+  contextSentence?: string;
+}): Promise<ActionResult<SrsCard>> {
+  const user = await requireUser();
+  const front = input.frontText.trim();
+  const back = input.backText.trim();
+  if (!front || !back) {
+    return { ok: false, error: "앞면(단어/표현)과 뒷면(뜻/메모)을 모두 입력해 주세요." };
+  }
+
+  const cardType = CardTypeSchema.catch("word").parse(input.cardType);
+  const language = LanguageSchema.catch("ko").parse(input.language);
+
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("cards")
+    .insert({
+      user_id: user.id,
+      article_id: input.articleId,
+      card_type: cardType,
+      language,
+      front_text: front.slice(0, 300),
+      back_text: back.slice(0, 1500),
+      context_sentence: (input.contextSentence ?? "").trim().slice(0, 600),
+      due_at: new Date().toISOString(),
+    })
+    .select("*")
+    .single();
+
+  if (error || !data) {
+    console.error("[createCardAction]", error?.message);
+    return { ok: false, error: "복습 카드를 저장하지 못했어요." };
+  }
+
+  if (input.articleId) revalidatePath(`/articles/${input.articleId}`);
+  revalidatePath("/review");
+  revalidatePath("/today");
+  return { ok: true, data: mapCardRow(data) };
+}
+
+export async function reviewCardAction(input: {
+  cardId: string;
+  rating: SrsRating;
+}): Promise<ActionResult<SrsCard>> {
+  const user = await requireUser();
+  const supabase = await createClient();
+
+  const { data: row, error: fetchErr } = await supabase
+    .from("cards")
+    .select("*")
+    .eq("id", input.cardId)
+    .single();
+
+  if (fetchErr || !row) {
+    return { ok: false, error: "카드를 찾지 못했어요." };
+  }
+
+  const current = mapCardRow(row);
+  const next = scheduleCardReview(current, input.rating, new Date());
+
+  const [updateRes] = await Promise.all([
+    supabase
+      .from("cards")
+      .update({
+        interval_days: next.intervalDays,
+        ease_factor: next.easeFactor,
+        reps: next.reps,
+        lapses: next.lapses,
+        due_at: next.dueAt,
+        last_reviewed_at: next.lastReviewedAt,
+      })
+      .eq("id", input.cardId)
+      .select("*, articles(title)")
+      .single(),
+    supabase.from("sessions").insert({
+      user_id: user.id,
+      local_date: toSeoulDateString(),
+      article_id: current.articleId,
+      activity_kind: "srs_review",
+      completed_steps: ["review"],
+    }),
+  ]);
+
+  if (updateRes.error || !updateRes.data) {
+    return { ok: false, error: "복습 결과를 저장하지 못했어요." };
+  }
+
+  revalidatePath("/review");
+  revalidatePath("/today");
+  return { ok: true, data: mapCardRow(updateRes.data) };
+}
+
+export async function deleteCardAction(cardId: string): Promise<ActionResult<null>> {
+  await requireUser();
+  const supabase = await createClient();
+  const { error } = await supabase.from("cards").delete().eq("id", cardId);
+  if (error) {
+    return { ok: false, error: "카드를 삭제하지 못했어요." };
+  }
+  revalidatePath("/review");
+  revalidatePath("/today");
+  return { ok: true, data: null };
+}
+
+export async function submitOutputAndGradeAction(input: {
+  articleId: string;
+  outputType: OutputType;
+  outputLanguage: Language;
+  content: string;
+}): Promise<ActionResult<OutputWithFeedback>> {
+  const user = await requireUser();
+  const content = input.content.trim();
+  if (content.length < 5) {
+    return { ok: false, error: "최소 한 문장 이상 요약이나 핵심 주장을 작성해 주세요." };
+  }
+
+  const outputType = OutputTypeSchema.catch("thesis").parse(input.outputType);
+  const outputLanguage = LanguageSchema.catch("ko").parse(input.outputLanguage);
+
+  const supabase = await createClient();
+  const [articleRes, annotationsRes] = await Promise.all([
+    supabase.from("articles").select("*").eq("id", input.articleId).single(),
+    supabase
+      .from("annotations")
+      .select("*")
+      .eq("article_id", input.articleId)
+      .order("paragraph_index", { ascending: true }),
+  ]);
+
+  if (articleRes.error || !articleRes.data) {
+    return { ok: false, error: "원문 글을 찾지 못했어요." };
+  }
+
+  const article = mapArticleRow(articleRes.data);
+  const annotations = (annotationsRes.data ?? []).map(mapAnnotationRow);
+
+  try {
+    const ai = getAIProvider();
+
+    // ADR 0004: Generate and cache reference_points once per article so retries stay deterministic.
+    let referencePoints = article.referencePoints;
+    if (!referencePoints) {
+      referencePoints = await ai.extractReferencePoints({
+        title: article.title,
+        language: article.language,
+        paragraphs: article.paragraphs,
+      });
+      await supabase
+        .from("articles")
+        .update({
+          reference_points: referencePoints,
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", article.id);
+    }
+
+    const graded = await ai.gradeOutput({
+      articleTitle: article.title,
+      articleLanguage: article.language,
+      paragraphs: article.paragraphs,
+      referencePoints,
+      annotations: annotations.map((a) => ({
+        kind: a.kind,
+        quoteText: a.quoteText,
+        note: a.note,
+      })),
+      outputType,
+      outputLanguage,
+      content,
+    });
+
+    const { data: outRow, error: outErr } = await supabase
+      .from("outputs")
+      .insert({
+        user_id: user.id,
+        article_id: article.id,
+        output_type: outputType,
+        output_language: outputLanguage,
+        content: content.slice(0, 6000),
+      })
+      .select("*")
+      .single();
+
+    if (outErr || !outRow) {
+      return { ok: false, error: "작성한 답안을 저장하지 못했어요." };
+    }
+
+    const [fbRes] = await Promise.all([
+      supabase
+        .from("feedbacks")
+        .insert({
+          user_id: user.id,
+          output_id: outRow.id,
+          comprehension_score: graded.comprehensionScore,
+          expression_score: graded.expressionScore,
+          rubric_breakdown: graded.rubricBreakdown,
+          strengths_ko: graded.strengthsKo,
+          missed_points_ko: graded.missedPointsKo,
+          rewrites: graded.rewrites,
+          coaching_ko: graded.coachingKo,
+          model_version: ai.name,
+        })
+        .select("*")
+        .single(),
+      supabase.from("sessions").insert({
+        user_id: user.id,
+        local_date: toSeoulDateString(),
+        article_id: article.id,
+        activity_kind: "read_grade",
+        completed_steps: ["read", outputType, "feedback"],
+      }),
+    ]);
+
+    if (fbRes.error || !fbRes.data) {
+      return { ok: false, error: "채점 피드백을 저장하지 못했어요." };
+    }
+
+    revalidatePath(`/articles/${article.id}`);
+    revalidatePath("/today");
+    revalidatePath("/archive");
+
+    return {
+      ok: true,
+      data: {
+        id: String(outRow.id),
+        userId: user.id,
+        articleId: article.id,
+        outputType,
+        outputLanguage,
+        content,
+        createdAt: String(outRow.created_at),
+        feedback: mapFeedbackRow(fbRes.data),
+      },
+    };
+  } catch (err) {
+    console.error("[submitOutputAndGradeAction]", err);
+    return { ok: false, error: toKoreanAIErrorMessage(err) };
+  }
+}

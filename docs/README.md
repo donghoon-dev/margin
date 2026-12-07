@@ -16,3 +16,4 @@ Static index of project documentation. Keep live execution state, attempted dead
 | --- | --- |
 | [product/concept.md](./product/concept.md) | Vision, 6-step daily loop, trilingual design, grading architecture, SRS model, roadmap, and conceptual schema |
 | [product/naming.md](./product/naming.md) | Naming rationale (`Margin` / `margin`) and evaluated alternatives |
+| [product/ai-layer.md](./product/ai-layer.md) | Server-only AI provider abstraction, Gemini fallback chain, lean JSON schemas, and offline `MockProvider` |

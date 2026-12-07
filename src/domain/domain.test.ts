@@ -1,0 +1,153 @@
+import { describe, expect, it } from "vitest";
+import { buildQuoteAnchor, resolveQuoteRange, segmentParagraphHighlights } from "./anchors";
+import { computeAxisScores } from "./schemas";
+import { previewIntervalsKo, scheduleCardReview } from "./srs";
+import { computeStudyStreak, summarizeTrackTrend } from "./stats";
+import {
+  deriveTitleFromText,
+  detectLanguage,
+  extractContextSentence,
+  splitParagraphs,
+} from "./text";
+
+describe("text utilities", () => {
+  it("detects Korean, English, and Japanese accurately", () => {
+    expect(detectLanguage("성인이 돼서도 독서로 언어 능력은 확실히 는다.")).toBe("ko");
+    expect(detectLanguage("Reading builds vocabulary, while writing sharpens thought.")).toBe("en");
+    expect(detectLanguage("読書によって語彙力や背景知識は確実に伸びていく。")).toBe("ja");
+    expect(detectLanguage("吾輩は猫である。名前はまだ無い。")).toBe("ja");
+  });
+
+  it("splits paragraphs cleanly across blank lines and wrapped single newlines", () => {
+    const doubleNewline = "첫 번째 문단입니다.\n줄바꿈이 섞여 있습니다.\n\n두 번째 문단입니다.";
+    expect(splitParagraphs(doubleNewline)).toEqual([
+      "첫 번째 문단입니다. 줄바꿈이 섞여 있습니다.",
+      "두 번째 문단입니다.",
+    ]);
+  });
+
+  it("derives concise fallback title and extracts context sentence", () => {
+    const raw = "# 생각하는 힘에 대하여\n\n좋은 글을 읽는 것만으로는 부족하다.";
+    expect(deriveTitleFromText(raw)).toBe("생각하는 힘에 대하여");
+
+    const para =
+      "Passive reading feels comfortable. Active writing exposes gaps in understanding. That friction is where growth happens.";
+    expect(extractContextSentence(para, "exposes gaps")).toBe(
+      "Active writing exposes gaps in understanding.",
+    );
+  });
+});
+
+describe("quote-anchored highlights", () => {
+  it("survives post-OCR typo edits earlier in the same paragraph", () => {
+    const original = "오타가 있는 앞문장입니다. 하지만 핵심 주장은 언제나 명확해야 합니다.";
+    const target = "핵심 주장은 언제나 명확해야";
+    const start = original.indexOf(target);
+    const anchor = buildQuoteAnchor(original, start, start + target.length);
+
+    const edited = "깨끗하게 고친 앞문장입니다. 하지만 핵심 주장은 언제나 명확해야 합니다.";
+    const resolved = resolveQuoteRange(edited, anchor);
+    expect(resolved).not.toBeNull();
+    expect(edited.slice(resolved!.start, resolved!.end)).toBe(target);
+  });
+
+  it("disambiguates repeated words using prefix and suffix context", () => {
+    const para = "좋은 질문은 좋은 답보다 먼저 오며, 결국 좋은 글을 만든다.";
+    const lastIdx = para.lastIndexOf("좋은");
+    const anchor = buildQuoteAnchor(para, lastIdx, lastIdx + 2);
+    const resolved = resolveQuoteRange(para, anchor);
+    expect(resolved).toEqual({ start: lastIdx, end: lastIdx + 2 });
+  });
+
+  it("segments overlapping highlights without duplicating text", () => {
+    const para = "가나다라마바사아자차";
+    const segments = segmentParagraphHighlights(para, [
+      { id: "a", start: 1, end: 5, kind: "thought" },
+      { id: "b", start: 3, end: 8, kind: "counter" },
+    ]);
+    expect(segments.map((s) => s.text).join("")).toBe(para);
+    expect(segments).toEqual([
+      { text: "가", highlight: null },
+      { text: "나다라마", highlight: { id: "a", kind: "thought" } },
+      { text: "바사아", highlight: { id: "b", kind: "counter" } },
+      { text: "자차", highlight: null },
+    ]);
+  });
+});
+
+describe("SRS scheduler", () => {
+  const now = new Date("2026-12-07T10:00:00.000Z");
+
+  it("schedules new card progressions and lapses deterministically", () => {
+    const fresh = { intervalDays: 0, easeFactor: 2.5, reps: 0, lapses: 0 };
+
+    const good1 = scheduleCardReview(fresh, "good", now);
+    expect(good1.intervalDays).toBe(1);
+    expect(good1.reps).toBe(1);
+
+    const good2 = scheduleCardReview(good1, "good", now);
+    expect(good2.intervalDays).toBe(3);
+    expect(good2.reps).toBe(2);
+
+    const good3 = scheduleCardReview(good2, "good", now);
+    expect(good3.intervalDays).toBe(7.5);
+    expect(good3.reps).toBe(3);
+
+    const lapsed = scheduleCardReview(good3, "again", now);
+    expect(lapsed.reps).toBe(0);
+    expect(lapsed.lapses).toBe(1);
+    expect(lapsed.easeFactor).toBe(2.3);
+
+    const previews = previewIntervalsKo(fresh, now);
+    expect(previews).toEqual({
+      again: "10분",
+      hard: "1시간",
+      good: "1일",
+      easy: "4일",
+    });
+  });
+});
+
+describe("rubric & streak stats", () => {
+  it("computes dual-axis comprehension and expression scores", () => {
+    expect(
+      computeAxisScores({
+        coreCoverage: 4,
+        accuracy: 5,
+        conciseness: 3,
+        grammar: 4,
+        naturalness: 5,
+      }),
+    ).toEqual({
+      comprehensionScore: 80,
+      expressionScore: 90,
+    });
+  });
+
+  it("computes consecutive daily streaks and separates thesis vs summary trends", () => {
+    const streak = computeStudyStreak(
+      ["2026-12-01", "2026-12-05", "2026-12-06", "2026-12-07"],
+      "2026-12-07",
+    );
+    expect(streak).toEqual({
+      currentStreak: 3,
+      longestStreak: 3,
+      completedToday: true,
+      totalActiveDays: 4,
+    });
+
+    const samples = [
+      { outputType: "thesis" as const, comprehensionScore: 70, expressionScore: 75, createdAt: "2026-12-05T01:00:00Z" },
+      { outputType: "thesis" as const, comprehensionScore: 90, expressionScore: 85, createdAt: "2026-12-07T01:00:00Z" },
+      { outputType: "summary" as const, comprehensionScore: 60, expressionScore: 65, createdAt: "2026-12-06T01:00:00Z" },
+    ];
+    const thesisTrend = summarizeTrackTrend(samples, "thesis");
+    expect(thesisTrend.count).toBe(2);
+    expect(thesisTrend.avgComprehension).toBe(80);
+    expect(thesisTrend.recentDeltaComprehension).toBe(20);
+
+    const summaryTrend = summarizeTrackTrend(samples, "summary");
+    expect(summaryTrend.count).toBe(1);
+    expect(summaryTrend.avgComprehension).toBe(60);
+  });
+});

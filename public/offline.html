@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Margin · 오프라인</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: #faf7f2;
+        --ink: #2a2521;
+        --muted: #6b625b;
+        --accent: #ad4822;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #181614;
+          --ink: #f2ece4;
+          --muted: #a69d94;
+          --accent: #e07a52;
+        }
+      }
+      body {
+        margin: 0;
+        min-height: 100dvh;
+        display: grid;
+        place-items: center;
+        padding: 24px;
+        background: var(--bg);
+        color: var(--ink);
+        font-family: -apple-system, BlinkMacSystemFont, "Pretendard", system-ui, sans-serif;
+        word-break: keep-all;
+      }
+      main {
+        max-width: 340px;
+        text-align: center;
+      }
+      p.brand {
+        font-size: 12px;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+        color: var(--accent);
+        font-weight: 600;
+        margin-bottom: 8px;
+      }
+      h1 {
+        font-size: 22px;
+        margin: 0 0 10px;
+      }
+      p.desc {
+        font-size: 14px;
+        line-height: 1.6;
+        color: var(--muted);
+        margin: 0 0 24px;
+      }
+      button {
+        min-height: 44px;
+        padding: 0 20px;
+        border-radius: 12px;
+        border: 0;
+        background: var(--ink);
+        color: var(--bg);
+        font-size: 14px;
+        font-weight: 600;
+        cursor: pointer;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <p class="brand">Margin</p>
+      <h1>인터넷 연결을 확인해 주세요</h1>
+      <p class="desc">글 동기화와 AI 채점은 네트워크 연결이 필요해요. 연결된 뒤 다시 시도해 주세요.</p>
+      <button type="button" onclick="location.reload()">다시 시도하기</button>
+    </main>
+  </body>
+</html>

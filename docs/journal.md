@@ -10,3 +10,8 @@
   - `0003`: Co-hosting inside `hankkeut`'s Supabase project via isolated PostgreSQL schema `margin` (`db: { schema: "margin" }`), Google Sign-In required, zero secret keys, and ephemeral OCR (0 bytes image storage).
   - `0004`: Cached per-article `reference_points` rubric, dual-axis scoring (Comprehension vs. Expression), and separated `thesis` (1-line) vs. `summary` tracks.
   - `0005`: Self-contained in-app SRS (`margin.cards`) and paragraph + quote-anchored margin annotations resilient to post-OCR edits.
+- Implemented **Phase 1 MVP (`v0.1.0`)**:
+  - Scaffolded Next.js 16.4.6 + React 19 + Tailwind CSS 4 + Zod 4 + Vitest PWA with pure-Node generated icons and offline Service Worker shell.
+  - Built pure domain modules (`src/domain/`) with 15 passing Vitest unit tests covering trilingual detection, quote-anchored highlights surviving typo edits, SM-2 SRS scheduling, streaks, Gemini 503 model fallback, and SSRF-safe URL HTML extraction.
+  - Authored idempotent `supabase/migrations/0001_margin_init.sql` isolating all 6 tables inside PostgreSQL schema `margin` (`db: { schema: "margin" }`).
+  - Built full Korean editorial UI (`/today`, `/ingest`, `/articles/[id]`, `/review`, `/archive`, `/sign-in`, `/privacy`, `/changelog`) and verified `lint`, `typecheck`, `test`, and `next build`.
