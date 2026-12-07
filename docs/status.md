@@ -4,8 +4,9 @@
 
 ## Current Summary
 
-- **Phase / Milestone**: **Phase 1 MVP (`v0.1.0`) Implemented & Verified Locally** — Next.js 16.4.6 PWA, Domain Core, Gemini/Mock AI Layer, URL/OCR Ingestion, Isolated `margin` Supabase Schema Migration, Korean Editorial Reader + Quote-Anchored Margin Notes + Dual-Axis Grading + In-App SRS Deck.
+- **Phase / Milestone**: **Phase 1 MVP (`v0.1.0`) Built, Pushed to GitHub, and Provisioned on Supabase (`margin` schema)** — awaiting 1-tap GitHub Mobile 2FA to grant Vercel GitHub App repo access and finish production deploy.
 - **Service Name**: **`Margin`** (`margin`) — *"읽고, 적고, 내 것으로."*
+- **Repository**: `https://github.com/donghoon-dev/margin`
 - **Working Tree / Verification**: `typecheck`, `lint`, `test` (15/15), and `build` passing.
 
 ## Completed Recently
@@ -20,10 +21,16 @@
 
 ## Active Work-In-Progress & Next Exact Step
 
-1. **GitHub + Supabase + Vercel Provisioning & Live Verification**:
-   - Create GitHub repository (`donghoon-dev/margin`) and push `main` (once authorized / automated).
-   - Apply `supabase/migrations/0001_margin_init.sql` in `hankkeut`'s Supabase SQL Editor, expose `margin` under *Settings → Data API → Exposed schemas*, and add Margin's local & Vercel URLs to *Authentication → URL Configuration → Redirect URLs*.
-   - Deploy Vercel project (`margin`, Seoul `icn1`) with `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, and `GEMINI_API_KEY`.
+1. **Completed Cloud Provisioning**:
+   - [x] Created public GitHub repository `https://github.com/donghoon-dev/margin` and pushed `main`.
+   - [x] Applied `supabase/migrations/0001_margin_init.sql` in `hankkeut` Supabase (`bdrxgtfgjrzxxywlnbqv`).
+   - [x] Added `margin` to Supabase *Settings → Data API → Exposed schemas* (alongside `public`, `graphql_public`, `cadence`).
+   - [x] Verified `http://localhost:3000/**` in Supabase Auth *Redirect URLs* (leaving `Site URL` unchanged).
+   - [x] Created dedicated `margin` API key in Google AI Studio.
+2. **Remaining Deployment Step (Awaiting Owner GitHub 2FA)**:
+   - [ ] Owner approves GitHub Mobile 2FA on `https://github.com/settings/installations/93033841` and grants Vercel GitHub App access to `donghoon-dev/margin`.
+   - [ ] Deploy `donghoon-dev/margin` on Vercel (`icn1` Seoul) with `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, and `GEMINI_API_KEY`.
+   - [ ] Add `https://<margin-production-domain>/**` to Supabase Auth *Redirect URLs* and verify live `/sign-in`.
 
 ## Attempted Approaches & Dead Ends (Do Not Repeat)
 

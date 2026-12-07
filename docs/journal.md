@@ -15,3 +15,7 @@
   - Built pure domain modules (`src/domain/`) with 15 passing Vitest unit tests covering trilingual detection, quote-anchored highlights surviving typo edits, SM-2 SRS scheduling, streaks, Gemini 503 model fallback, and SSRF-safe URL HTML extraction.
   - Authored idempotent `supabase/migrations/0001_margin_init.sql` isolating all 6 tables inside PostgreSQL schema `margin` (`db: { schema: "margin" }`).
   - Built full Korean editorial UI (`/today`, `/ingest`, `/articles/[id]`, `/review`, `/archive`, `/sign-in`, `/privacy`, `/changelog`) and verified `lint`, `typecheck`, `test`, and `next build`.
+- Provisioned cloud infrastructure:
+  - Created GitHub repository `donghoon-dev/margin` and pushed `main`.
+  - Applied `0001_margin_init.sql` on `hankkeut` Supabase project (`bdrxgtfgjrzxxywlnbqv`), exposed `margin` schema in Data API settings, and verified `http://localhost:3000/**` in Auth Redirect URLs without touching `Site URL` or `public` tables.
+  - Created `margin` Gemini API key in Google AI Studio; paused at GitHub sudo-mode 2FA (`https://github.com/settings/installations/93033841`) to grant Vercel GitHub App access to `donghoon-dev/margin`.
