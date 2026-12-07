@@ -19,3 +19,5 @@
   - Created GitHub repository `donghoon-dev/margin` and pushed `main`.
   - Applied `0001_margin_init.sql` on `hankkeut` Supabase project (`bdrxgtfgjrzxxywlnbqv`), exposed `margin` schema in Data API settings, and verified `http://localhost:3000/**` in Auth Redirect URLs without touching `Site URL` or `public` tables.
   - Created `margin` Gemini API key in Google AI Studio; paused at GitHub sudo-mode 2FA (`https://github.com/settings/installations/93033841`) to grant Vercel GitHub App access to `donghoon-dev/margin`.
+  - Deployed `donghoon-dev/margin` to Vercel (`https://margin-mu-pink.vercel.app`, pinned to `icn1` Seoul) with `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, and `GEMINI_API_KEY`.
+  - Added `https://margin-mu-pink.vercel.app/**` to `hankkeut` Supabase Auth Redirect URLs and verified live `/sign-in`, `/privacy`, and `/changelog` screens (`HTTP 200`, zero console errors).

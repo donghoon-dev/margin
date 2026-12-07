@@ -4,10 +4,11 @@
 
 ## Current Summary
 
-- **Phase / Milestone**: **Phase 1 MVP (`v0.1.0`) Built, Pushed to GitHub, and Provisioned on Supabase (`margin` schema)** — awaiting 1-tap GitHub Mobile 2FA to grant Vercel GitHub App repo access and finish production deploy.
+- **Phase / Milestone**: **Phase 1 MVP (`v0.1.0`) Live in Production** (`https://margin-mu-pink.vercel.app`) — GitHub, Supabase `margin` schema, Google AI Studio key, Vercel Seoul (`icn1`) deployment, and Auth Redirect URLs all provisioned and verified.
 - **Service Name**: **`Margin`** (`margin`) — *"읽고, 적고, 내 것으로."*
+- **Production URL**: `https://margin-mu-pink.vercel.app`
 - **Repository**: `https://github.com/donghoon-dev/margin`
-- **Working Tree / Verification**: `typecheck`, `lint`, `test` (15/15), and `build` passing.
+- **Working Tree / Verification**: `typecheck`, `lint`, `test` (15/15), and `build` passing; `origin/main` synced.
 
 ## Completed Recently
 
@@ -21,16 +22,15 @@
 
 ## Active Work-In-Progress & Next Exact Step
 
-1. **Completed Cloud Provisioning**:
+1. **Completed `v0.1.0` Cloud Provisioning & Production Launch**:
    - [x] Created public GitHub repository `https://github.com/donghoon-dev/margin` and pushed `main`.
    - [x] Applied `supabase/migrations/0001_margin_init.sql` in `hankkeut` Supabase (`bdrxgtfgjrzxxywlnbqv`).
-   - [x] Added `margin` to Supabase *Settings → Data API → Exposed schemas* (alongside `public`, `graphql_public`, `cadence`).
-   - [x] Verified `http://localhost:3000/**` in Supabase Auth *Redirect URLs* (leaving `Site URL` unchanged).
-   - [x] Created dedicated `margin` API key in Google AI Studio.
-2. **Remaining Deployment Step (Awaiting Owner GitHub 2FA)**:
-   - [ ] Owner approves GitHub Mobile 2FA on `https://github.com/settings/installations/93033841` and grants Vercel GitHub App access to `donghoon-dev/margin`.
-   - [ ] Deploy `donghoon-dev/margin` on Vercel (`icn1` Seoul) with `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, and `GEMINI_API_KEY`.
-   - [ ] Add `https://<margin-production-domain>/**` to Supabase Auth *Redirect URLs* and verify live `/sign-in`.
+   - [x] Added `margin` to Supabase *Settings → Data API → Exposed schemas* (`public`, `graphql_public`, `cadence`, `margin`).
+   - [x] Registered `http://localhost:3000/**` and `https://margin-mu-pink.vercel.app/**` in Supabase Auth *Redirect URLs* (leaving `Site URL` unchanged).
+   - [x] Created dedicated `margin` API key in Google AI Studio and deployed `https://margin-mu-pink.vercel.app` on Vercel (`icn1` Seoul).
+2. **Next Iteration (After 2 Weeks of Daily Habit Dogfooding)**:
+   - Calibrate grading prompt strictness across 5+ real Korean/English/Japanese passages and weekend CSAT (`수능 국어 독서`) passages.
+   - Begin **Phase 2 — Critical Thinking**: Argument decomposition (`claim / evidence / hidden premise / weak link`), counterargument sparring, and AI-graded Concept SRS cards.
 
 ## Attempted Approaches & Dead Ends (Do Not Repeat)
 

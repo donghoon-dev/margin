@@ -3,6 +3,9 @@
 > **"읽고, 적고, 내 것으로."**  
 > A personal daily reading, critical-thinking, trilingual writing (`ko` / `en` / `ja`), and built-in spaced-repetition (SRS) web app.
 
+- **Production**: https://margin-mu-pink.vercel.app
+- **Repository**: https://github.com/donghoon-dev/margin
+
 ## Documentation
 
 - **[AGENTS.md](./AGENTS.md)** — Project rules, domain invariants, and verification commands
