@@ -79,7 +79,7 @@ export function splitParagraphs(raw: string): string[] {
 }
 
 /**
- * Derives a concise fallback article title when none is provided explicitly.
+ * Derives a concise single-line fallback article title when none is provided explicitly.
  */
 export function deriveTitleFromText(raw: string, fallback = "제목 없는 글"): string {
   const firstLine = raw
@@ -90,9 +90,18 @@ export function deriveTitleFromText(raw: string, fallback = "제목 없는 글")
 
   if (!firstLine) return fallback;
 
-  const firstSentence = firstLine.split(/(?<=[.?!。？！])\s+/)[0]?.trim() || firstLine;
-  if (firstSentence.length <= 56) return firstSentence;
-  return `${firstSentence.slice(0, 55).trim()}…`;
+  const firstSentence = firstLine.split(/(?<=[.?!。？！])\s*/)[0]?.trim() || firstLine;
+  const hasCjk = /[\uAC00-\uD7A3\u3040-\u30FF\u4E00-\u9FFF]/.test(firstSentence);
+
+  if (hasCjk) {
+    const firstClause = firstSentence.split(/[、,·—]/)[0]?.trim() || firstSentence;
+    const candidate = firstClause.length >= 6 ? firstClause : firstSentence;
+    if (candidate.length <= 28) return candidate;
+    return `${candidate.slice(0, 27).trim()}…`;
+  }
+
+  if (firstSentence.length <= 50) return firstSentence;
+  return `${firstSentence.slice(0, 49).trim()}…`;
 }
 
 /**

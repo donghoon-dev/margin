@@ -4,7 +4,7 @@
 
 ## Current Summary
 
-- **Phase / Milestone**: **Phase 1.5 Minimal Editorial UX & Quick-Win Habits (`v0.2.0`)** — Simplified 3-tab navigation (`오늘 · 복습 · 서재`), unified single-box `MagicIngestBox` (auto URL/text detection + ephemeral photo OCR), PWA Web Share Target, book-like immersive Reader (1-tap AI vocabulary card with Japanese furigana, selection pill, local draft auto-save writing sheet, progressive-disclosure feedback), reading time badges, and 6-item one-tap curated reading shelf.
+- **Phase / Milestone**: **Phase 1.5 Ultra-Minimal Paper Edition (`v0.3.0`)** — Live end-to-end production flows verified in Chrome (sample/article creation, 1-tap AI vocab card, Gemini live rubric grading, SRS review, archive) and UI stripped down to a calm borderless paper & hairline aesthetic across `/today`, `/articles/[id]`, `/review`, and `/archive`.
 - **Service Name**: **`Margin`** (`margin`) — *"읽고, 적고, 내 것으로."*
 - **Production URL**: `https://margin-mu-pink.vercel.app`
 - **Repository**: `https://github.com/donghoon-dev/margin`

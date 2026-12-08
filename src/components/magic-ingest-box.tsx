@@ -14,18 +14,15 @@ import { extractOcrAction, magicIngestAction } from "@/server/actions";
 export function MagicIngestBox({
   initialInput = "",
   initialTitle = "",
-  compact = false,
 }: {
   initialInput?: string;
   initialTitle?: string;
-  compact?: boolean;
 }) {
   const router = useRouter();
   const [rawInput, setRawInput] = useState(initialInput);
   const [title, setTitle] = useState(initialTitle);
   const [langOverride, setLangOverride] = useState<"auto" | Language>("auto");
   const [sourceLabel, setSourceLabel] = useState("");
-  const [tagsInput, setTagsInput] = useState("");
   const [examCommentary, setExamCommentary] = useState("");
   const [sourceTypeHint, setSourceTypeHint] = useState<SourceType>("paste");
   const [showOptions, setShowOptions] = useState(false);
@@ -35,6 +32,7 @@ export function MagicIngestBox({
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  const hasText = rawInput.trim().length > 0;
   const urlDetected = isLikelyUrl(rawInput);
 
   async function handlePhotoPick(e: React.ChangeEvent<HTMLInputElement>) {
@@ -62,7 +60,7 @@ export function MagicIngestBox({
             : res.data.text,
         );
         setSourceTypeHint("ocr");
-        setNotice("사진에서 글자만 추출하고 이미지는 폐기했어요. 바로 읽기를 누르거나 다음 페이지를 이어 찍을 수 있어요.");
+        setNotice("글자를 추출했어요. 바로 읽기를 누르거나 다음 페이지를 이어 찍을 수 있어요.");
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : "사진을 읽지 못했어요.");
@@ -73,24 +71,18 @@ export function MagicIngestBox({
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!rawInput.trim()) {
-      setError("웹 링크나 읽을 글을 붙여넣거나 사진을 선택해 주세요.");
+    if (!hasText) {
+      setError("링크나 읽을 글을 붙여넣거나 사진을 선택해 주세요.");
       return;
     }
 
     setSubmitting(true);
     setError(null);
-    const tags = tagsInput
-      .split(",")
-      .map((t) => t.trim())
-      .filter(Boolean);
-
     const res = await magicIngestAction({
       rawInput,
       title: title.trim() || undefined,
       language: langOverride === "auto" ? undefined : langOverride,
       sourceLabel: sourceLabel.trim() || undefined,
-      tags,
       examCommentary: examCommentary.trim() || undefined,
       sourceTypeHint,
     });
@@ -107,128 +99,74 @@ export function MagicIngestBox({
   return (
     <form
       onSubmit={handleSubmit}
-      className="rounded-2xl border border-border bg-surface p-4 sm:p-5 space-y-3"
+      className="rounded-2xl border border-border bg-surface px-4 pt-3.5 pb-3 transition-colors focus-within:border-foreground/30"
     >
-      <div className="flex items-center justify-between gap-2">
-        <label htmlFor="magic-ingest-input" className="text-xs font-semibold text-foreground">
-          새 글 시작하기
-        </label>
-        {urlDetected && (
-          <span className="rounded-full bg-accent/15 px-2.5 py-0.5 text-[11px] font-semibold text-accent">
-            웹 링크 자동 추출
-          </span>
-        )}
-      </div>
-
       <textarea
         id="magic-ingest-input"
-        rows={compact && !rawInput ? 3 : 5}
+        aria-label="웹 링크 또는 읽을 본문 입력"
+        rows={hasText && !urlDetected ? 5 : 3}
         value={rawInput}
         onChange={(e) => {
           setRawInput(e.target.value);
           if (error) setError(null);
         }}
-        placeholder="웹 칼럼 주소(https://...)나 읽을 본문을 그대로 붙여넣어 주세요. 제목과 언어는 자동으로 감지돼요."
-        className="w-full rounded-xl border border-border bg-background p-3.5 text-sm leading-relaxed text-foreground placeholder:text-muted/65 focus:border-accent focus:outline-none"
+        placeholder="링크(https://...)나 읽을 글을 붙여넣어 주세요"
+        className="w-full resize-none bg-transparent text-sm leading-relaxed text-foreground placeholder:text-muted/60 focus:outline-none"
       />
 
-      {notice && (
-        <p role="status" className="rounded-xl bg-good/10 px-3.5 py-2.5 text-xs leading-relaxed text-good">
-          {notice}
-        </p>
-      )}
-      {error && (
-        <p role="alert" className="rounded-xl bg-bad/10 px-3.5 py-2.5 text-xs leading-relaxed text-bad">
-          {error}
-        </p>
-      )}
+      {notice && <p className="mt-1 text-xs text-good">{notice}</p>}
+      {error && <p className="mt-1 text-xs text-bad">{error}</p>}
 
       {showOptions && (
-        <div className="space-y-3 rounded-xl border border-border bg-background p-3.5 text-xs">
-          <div className="grid gap-2.5 sm:grid-cols-2">
-            <div>
-              <label htmlFor="opt-title" className="font-medium text-muted">
-                제목 지정 (선택)
-              </label>
-              <input
-                id="opt-title"
-                type="text"
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
-                placeholder="비워 두면 자동 생성"
-                className="mt-1 min-h-9 w-full rounded-lg border border-border bg-surface px-3 text-xs text-foreground focus:border-accent focus:outline-none"
-              />
-            </div>
-            <div>
-              <span className="font-medium text-muted">읽는 언어</span>
-              <div className="mt-1 grid grid-cols-4 gap-1 rounded-lg border border-border bg-surface p-0.5">
-                {(["auto", "ko", "en", "ja"] as const).map((l) => (
-                  <button
-                    key={l}
-                    type="button"
-                    onClick={() => setLangOverride(l)}
-                    className={`min-h-8 rounded-md text-[11px] font-semibold transition-colors ${
-                      langOverride === l
-                        ? "bg-foreground text-background"
-                        : "text-muted hover:text-foreground"
-                    }`}
-                  >
-                    {l === "auto" ? "자동" : LANGUAGE_LABELS_KO[l]}
-                  </button>
-                ))}
-              </div>
-            </div>
-          </div>
-
-          <div className="grid gap-2.5 sm:grid-cols-2">
-            <div>
-              <label htmlFor="opt-source" className="font-medium text-muted">
-                출처 메모 (선택)
-              </label>
-              <input
-                id="opt-source"
-                type="text"
-                value={sourceLabel}
-                onChange={(e) => setSourceLabel(e.target.value)}
-                placeholder="예: Paul Graham, 2026 수능 독서"
-                className="mt-1 min-h-9 w-full rounded-lg border border-border bg-surface px-3 text-xs text-foreground focus:border-accent focus:outline-none"
-              />
-            </div>
-            <div>
-              <label htmlFor="opt-tags" className="font-medium text-muted">
-                태그 (쉼표로 구분)
-              </label>
-              <input
-                id="opt-tags"
-                type="text"
-                value={tagsInput}
-                onChange={(e) => setTagsInput(e.target.value)}
-                placeholder="예: 에세이, 경제"
-                className="mt-1 min-h-9 w-full rounded-lg border border-border bg-surface px-3 text-xs text-foreground focus:border-accent focus:outline-none"
-              />
-            </div>
-          </div>
-
-          <div>
-            <label htmlFor="opt-exam" className="font-medium text-muted">
-              기출 공식 해설 · 채점 기준점 (수능·LEET 지문일 때만 선택 입력)
-            </label>
-            <textarea
-              id="opt-exam"
-              rows={2}
-              value={examCommentary}
-              onChange={(e) => setExamCommentary(e.target.value)}
-              placeholder="공식 정답 해설 요지를 넣어 두면 AI가 이 기준에 맞춰 엄격히 채점해요."
-              className="mt-1 w-full rounded-lg border border-border bg-surface p-2.5 text-xs leading-relaxed text-foreground focus:border-accent focus:outline-none"
+        <div className="mt-3 space-y-2.5 border-t border-border/70 pt-3 text-xs">
+          <div className="grid gap-2 sm:grid-cols-2">
+            <input
+              type="text"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              placeholder="제목 직접 지정 (선택)"
+              className="min-h-8.5 rounded-lg border border-border bg-background px-2.5 text-xs text-foreground focus:outline-none"
             />
+            <div className="grid grid-cols-4 gap-1 rounded-lg bg-background p-0.5">
+              {(["auto", "ko", "en", "ja"] as const).map((l) => (
+                <button
+                  key={l}
+                  type="button"
+                  onClick={() => setLangOverride(l)}
+                  className={`min-h-7.5 rounded-md text-[11px] font-medium ${
+                    langOverride === l
+                      ? "bg-foreground text-background"
+                      : "text-muted hover:text-foreground"
+                  }`}
+                >
+                  {l === "auto" ? "자동" : LANGUAGE_LABELS_KO[l]}
+                </button>
+              ))}
+            </div>
           </div>
+
+          <input
+            type="text"
+            value={sourceLabel}
+            onChange={(e) => setSourceLabel(e.target.value)}
+            placeholder="출처 메모 (선택 · 예: 2026 수능 독서, Paul Graham)"
+            className="min-h-8.5 w-full rounded-lg border border-border bg-background px-2.5 text-xs text-foreground focus:outline-none"
+          />
+
+          <textarea
+            rows={2}
+            value={examCommentary}
+            onChange={(e) => setExamCommentary(e.target.value)}
+            placeholder="기출 공식 해설 요지 (선택 · 입력 시 이 기준으로 채점)"
+            className="w-full resize-none rounded-lg border border-border bg-background p-2.5 text-xs leading-relaxed text-foreground focus:outline-none"
+          />
         </div>
       )}
 
-      <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
-        <div className="flex items-center gap-2">
-          <label className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-xl border border-border bg-background px-3 text-xs font-semibold text-foreground transition-colors hover:border-accent/50">
-            <span>{scanningOcr ? "사진 읽는 중…" : "사진 · 책 스캔"}</span>
+      <div className="mt-2 flex items-center justify-between border-t border-border/60 pt-2.5 text-xs">
+        <div className="flex items-center gap-3 text-muted">
+          <label className="cursor-pointer font-medium hover:text-foreground">
+            <span>{scanningOcr ? "스캔 중…" : "사진 스캔"}</span>
             <input
               type="file"
               accept="image/*"
@@ -241,22 +179,24 @@ export function MagicIngestBox({
           <button
             type="button"
             onClick={() => setShowOptions((v) => !v)}
-            className="min-h-10 rounded-xl px-2.5 text-xs font-medium text-muted hover:text-foreground"
+            className="hover:text-foreground"
           >
-            {showOptions ? "옵션 접기" : "세부 옵션"}
+            {showOptions ? "옵션 닫기" : "옵션"}
           </button>
+
+          {urlDetected && <span className="text-accent">링크 자동 추출</span>}
         </div>
 
         <button
           type="submit"
-          disabled={submitting || scanningOcr}
-          className="inline-flex min-h-10 items-center justify-center rounded-xl bg-accent px-5 text-xs font-semibold text-accent-foreground transition-opacity hover:opacity-90 disabled:opacity-60"
+          disabled={submitting || scanningOcr || !hasText}
+          className="rounded-lg bg-foreground px-3.5 py-1.5 text-xs font-semibold text-background transition-opacity hover:opacity-90 disabled:opacity-30"
         >
           {submitting
             ? urlDetected
-              ? "본문 가져오는 중…"
-              : "리더 여는 중…"
-            : "바로 읽기 →"}
+              ? "추출 중…"
+              : "여는 중…"
+            : "읽기 →"}
         </button>
       </div>
     </form>

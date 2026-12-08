@@ -11,11 +11,8 @@ import {
 } from "@/domain/anchors";
 import {
   ANNOTATION_KIND_LABELS_KO,
-  CARD_TYPE_LABELS_KO,
   LANGUAGE_LABELS_KO,
-  LANGUAGE_SHORT,
   OUTPUT_TYPE_LABELS_KO,
-  SOURCE_TYPE_LABELS_KO,
   type Annotation,
   type AnnotationKind,
   type Article,
@@ -37,17 +34,11 @@ import {
 
 const HIGHLIGHT_CLASSES: Record<AnnotationKind, string> = {
   thought:
-    "bg-amber-500/20 decoration-amber-600/60 underline decoration-2 underline-offset-4 rounded-xs px-0.5",
+    "bg-amber-500/18 decoration-amber-600/55 underline decoration-1 underline-offset-4 rounded-xs",
   question:
-    "bg-sky-500/20 decoration-sky-600/60 underline decoration-2 underline-offset-4 rounded-xs px-0.5",
+    "bg-sky-500/18 decoration-sky-600/55 underline decoration-1 underline-offset-4 rounded-xs",
   counter:
-    "bg-rose-500/20 decoration-rose-600/60 underline decoration-2 underline-offset-4 rounded-xs px-0.5",
-};
-
-const NOTE_BADGE_CLASSES: Record<AnnotationKind, string> = {
-  thought: "bg-amber-500/15 text-amber-800 dark:text-amber-300",
-  question: "bg-sky-500/15 text-sky-800 dark:text-sky-300",
-  counter: "bg-rose-500/15 text-rose-800 dark:text-rose-300",
+    "bg-rose-500/18 decoration-rose-600/55 underline decoration-1 underline-offset-4 rounded-xs",
 };
 
 const DRAFT_CHANGE_EVENT = "margin:draft-change";
@@ -93,7 +84,7 @@ export function ReaderWorkspace({
   const [outputs, setOutputs] = useState(initialOutputs);
   const [cards, setCards] = useState(initialCards);
 
-  // Quiet top menu & paragraph edit mode
+  // Quiet top menu & paragraph typo edit mode
   const [menuOpen, setMenuOpen] = useState(false);
   const [editMode, setEditMode] = useState(false);
   const [editingParaIdx, setEditingParaIdx] = useState<number | null>(null);
@@ -101,7 +92,7 @@ export function ReaderWorkspace({
   const [savingEdit, setSavingEdit] = useState(false);
   const [confirmDeleteArticle, setConfirmDeleteArticle] = useState(false);
 
-  // Drag/selection pill & minimal inline note composer
+  // Selection floating pill & inline margin note input
   const [selection, setSelection] = useState<{
     paragraphIndex: number;
     anchor: QuoteAnchor;
@@ -116,14 +107,18 @@ export function ReaderWorkspace({
   const [savingVocab, setSavingVocab] = useState(false);
   const [inlineError, setInlineError] = useState<string | null>(null);
 
-  // 1-tap card toast state
+  // Collapsible drawers (explicit state so labels toggle accurately)
+  const [showCards, setShowCards] = useState(false);
+  const [showRubricDetails, setShowRubricDetails] = useState(false);
+
+  // Fixed floating toast (zero layout shift)
   const [cardToast, setCardToast] = useState<{
     cardId: string;
     term: string;
     meaning: string;
   } | null>(null);
 
-  // Focused writing sheet & local draft auto-save
+  // Focused writing sheet & draft auto-save
   const [sheetOpen, setSheetOpen] = useState(false);
   const [outputType, setOutputType] = useState<OutputType>("thesis");
   const [outputLanguage, setOutputLanguage] = useState<Language>(initialArticle.language);
@@ -141,7 +136,6 @@ export function ReaderWorkspace({
   const readingMinutes = estimateReadingMinutes(article.paragraphs, article.language);
   const latestOutput = outputs[0] ?? null;
 
-  // Support mobile handle-drag text selection reliably via debounced selectionchange
   useEffect(() => {
     if (editMode) return;
     let timer: ReturnType<typeof setTimeout> | null = null;
@@ -180,10 +174,9 @@ export function ReaderWorkspace({
     };
   }, [article.paragraphs, editMode]);
 
-  // Auto-dismiss vocab toast after 6 seconds
   useEffect(() => {
     if (!cardToast) return;
-    const t = setTimeout(() => setCardToast(null), 6000);
+    const t = setTimeout(() => setCardToast(null), 5500);
     return () => clearTimeout(t);
   }, [cardToast]);
 
@@ -333,6 +326,7 @@ export function ReaderWorkspace({
     setOutputs((prev) => [res.data, ...prev]);
     clearSavedDraft(submittedType, submittedLang);
     setSheetOpen(false);
+    setShowRubricDetails(false);
     router.refresh();
     setTimeout(() => {
       feedbackRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -346,15 +340,41 @@ export function ReaderWorkspace({
     }
   }
 
+  const fb = latestOutput?.feedback ?? null;
+  const topRewrite = fb?.rewrites[0] ?? null;
+  const showRewriteLine =
+    Boolean(topRewrite) &&
+    topRewrite!.improved.trim() !== (latestOutput?.content ?? "").trim();
+
   return (
-    <div className="space-y-6 pb-20">
-      {/* Minimal Top Bar */}
+    <div className="space-y-8 pb-28">
+      {/* Fixed Floating Vocab Toast (Zero layout shift) */}
+      {cardToast && (
+        <div
+          role="status"
+          className="fixed top-4 left-1/2 z-40 flex w-[calc(100%-2rem)] max-w-md -translate-x-1/2 items-center justify-between gap-3 rounded-full border border-border bg-surface px-4 py-2.5 text-xs shadow-lg"
+        >
+          <div className="min-w-0 truncate">
+            <span className="font-serif font-bold text-foreground">{cardToast.term}</span>
+            <span className="ml-1.5 text-muted">{cardToast.meaning}</span>
+          </div>
+          <button
+            type="button"
+            onClick={handleUndoToastCard}
+            className="shrink-0 text-muted underline underline-offset-4 hover:text-bad"
+          >
+            취소
+          </button>
+        </div>
+      )}
+
+      {/* Quiet Top Bar */}
       <div className="flex items-center justify-between text-xs text-muted">
-        <Link href="/today" className="py-1 font-medium hover:text-foreground">
+        <Link href="/today" className="py-1 hover:text-foreground">
           ← 오늘
         </Link>
 
-        <div className="relative flex items-center gap-2">
+        <div className="relative flex items-center gap-3">
           {editMode && (
             <button
               type="button"
@@ -362,9 +382,9 @@ export function ReaderWorkspace({
                 setEditMode(false);
                 setEditingParaIdx(null);
               }}
-              className="rounded-lg bg-foreground px-2.5 py-1 font-semibold text-background"
+              className="font-semibold text-accent"
             >
-              오타 다듬기 완료
+              다듬기 완료
             </button>
           )}
           <button
@@ -373,14 +393,14 @@ export function ReaderWorkspace({
               setMenuOpen((v) => !v);
               setConfirmDeleteArticle(false);
             }}
-            aria-label="글 관리 메뉴"
-            className="rounded-lg border border-border bg-surface px-2.5 py-1 font-medium text-muted hover:text-foreground"
+            aria-label="더보기 메뉴"
+            className="px-1.5 py-1 text-base leading-none text-muted hover:text-foreground"
           >
-            ⋯ 관리
+            ⋯
           </button>
 
           {menuOpen && (
-            <div className="absolute top-9 right-0 z-30 w-48 rounded-xl border border-border bg-surface p-1.5 shadow-lg space-y-1 text-xs">
+            <div className="absolute top-8 right-0 z-30 w-44 rounded-xl border border-border bg-surface p-1.5 shadow-lg space-y-0.5 text-xs">
               <button
                 type="button"
                 onClick={() => {
@@ -388,7 +408,7 @@ export function ReaderWorkspace({
                   setEditingParaIdx(null);
                   setMenuOpen(false);
                 }}
-                className="flex w-full items-center rounded-lg px-3 py-2 text-left font-medium text-foreground hover:bg-surface-subtle"
+                className="flex w-full items-center rounded-lg px-3 py-2 text-left text-foreground hover:bg-surface-subtle"
               >
                 {editMode ? "오타 다듬기 끄기" : "본문 오타 다듬기"}
               </button>
@@ -403,17 +423,17 @@ export function ReaderWorkspace({
                   });
                   setMenuOpen(false);
                 }}
-                className="flex w-full items-center rounded-lg px-3 py-2 text-left font-medium text-foreground hover:bg-surface-subtle"
+                className="flex w-full items-center rounded-lg px-3 py-2 text-left text-foreground hover:bg-surface-subtle"
               >
-                글 전체 여백 메모 추가
+                여백 메모 추가
               </button>
               {!confirmDeleteArticle ? (
                 <button
                   type="button"
                   onClick={() => setConfirmDeleteArticle(true)}
-                  className="flex w-full items-center rounded-lg px-3 py-2 text-left font-medium text-bad hover:bg-bad/10"
+                  className="flex w-full items-center rounded-lg px-3 py-2 text-left text-bad hover:bg-bad/10"
                 >
-                  이 글 삭제하기
+                  글 삭제
                 </button>
               ) : (
                 <div className="flex items-center justify-between rounded-lg bg-bad/10 px-2.5 py-1.5">
@@ -423,7 +443,7 @@ export function ReaderWorkspace({
                     onClick={handleDeleteArticle}
                     className="rounded-md bg-bad px-2 py-1 font-semibold text-white"
                   >
-                    확인
+                    삭제
                   </button>
                 </div>
               )}
@@ -432,48 +452,30 @@ export function ReaderWorkspace({
         </div>
       </div>
 
-      {/* 1-Tap AI Card Saved Toast */}
-      {cardToast && (
-        <div
-          role="status"
-          className="flex items-center justify-between gap-3 rounded-2xl border border-accent/35 bg-surface px-4 py-3 text-xs shadow-sm"
-        >
-          <div className="min-w-0">
-            <span className="font-semibold text-accent">단어장 저장 · </span>
-            <span className="font-serif font-bold text-foreground">{cardToast.term}</span>
-            <span className="ml-1.5 text-muted">— {cardToast.meaning}</span>
-          </div>
-          <button
-            type="button"
-            onClick={handleUndoToastCard}
-            className="shrink-0 font-semibold text-muted underline underline-offset-4 hover:text-bad"
-          >
-            실행 취소
-          </button>
-        </div>
-      )}
-
-      {/* Clean Editorial Header */}
-      <header className="space-y-2">
+      {/* Editorial Header Directly on Paper */}
+      <header className="space-y-2 border-b border-border/70 pb-5">
         <div className="flex flex-wrap items-center gap-2 text-xs text-muted">
-          <span className="rounded-md bg-surface-subtle px-2 py-0.5 font-semibold text-foreground">
-            {LANGUAGE_SHORT[article.language]} · {LANGUAGE_LABELS_KO[article.language]}
-          </span>
-          <span>
-            약 {readingMinutes}분 · {article.paragraphs.length}문단
-          </span>
-          {(article.sourceLabel || article.sourceType !== "paste") && (
-            <span>· {article.sourceLabel || SOURCE_TYPE_LABELS_KO[article.sourceType]}</span>
+          <span>{LANGUAGE_LABELS_KO[article.language]}</span>
+          <span>·</span>
+          <span>약 {readingMinutes}분</span>
+          {article.sourceLabel && (
+            <>
+              <span>·</span>
+              <span>{article.sourceLabel}</span>
+            </>
           )}
           {article.sourceUrl && (
-            <a
-              href={article.sourceUrl}
-              target="_blank"
-              rel="noreferrer"
-              className="text-accent underline underline-offset-4"
-            >
-              원문 ↗
-            </a>
+            <>
+              <span>·</span>
+              <a
+                href={article.sourceUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="text-accent underline underline-offset-4"
+              >
+                원문 ↗
+              </a>
+            </>
           )}
         </div>
 
@@ -481,478 +483,449 @@ export function ReaderWorkspace({
           {article.title}
         </h1>
 
-        {annotations.length === 0 && cards.length === 0 && !editMode && (
-          <p className="text-xs text-muted">
-            문장이나 낯선 단어를 드래그하면 여백 메모와 AI 단어장을 원탭으로 남길 수 있어요.
-          </p>
-        )}
         {editMode && (
-          <p className="rounded-xl bg-accent/10 px-3.5 py-2 text-xs font-medium text-accent">
-            다듬을 문단을 눌러 오타를 수정해 주세요. 기존 밑줄·메모 위치는 그대로 유지돼요.
+          <p className="pt-1 text-xs text-accent">
+            수정할 문단을 눌러 오타를 다듬어 주세요.
           </p>
         )}
       </header>
 
-      {/* Pure Book-Like Reader */}
-      <section className="rounded-2xl border border-border bg-surface p-5 sm:p-7">
-        <div className="space-y-6 border-l-2 border-accent/30 pl-4 sm:pl-6">
-          {article.paragraphs.map((para, pIdx) => {
-            const paraAnnotations = annotations.filter((a) => a.paragraphIndex === pIdx);
-            const spans = paraAnnotations
-              .map((a) => {
-                if (!a.quoteText) return null;
-                const resolved = resolveQuoteRange(para, {
-                  quoteText: a.quoteText,
-                  prefixText: a.prefixText,
-                  suffixText: a.suffixText,
-                });
-                return resolved ? { id: a.id, kind: a.kind, ...resolved } : null;
-              })
-              .filter((s): s is NonNullable<typeof s> => s !== null);
+      {/* Unboxed Book Typography Directly on Paper Canvas */}
+      <article className="space-y-6">
+        {article.paragraphs.map((para, pIdx) => {
+          const paraAnnotations = annotations.filter((a) => a.paragraphIndex === pIdx);
+          const spans = paraAnnotations
+            .map((a) => {
+              if (!a.quoteText) return null;
+              const resolved = resolveQuoteRange(para, {
+                quoteText: a.quoteText,
+                prefixText: a.prefixText,
+                suffixText: a.suffixText,
+              });
+              return resolved ? { id: a.id, kind: a.kind, ...resolved } : null;
+            })
+            .filter((s): s is NonNullable<typeof s> => s !== null);
 
-            const segments = segmentParagraphHighlights(para, spans);
-            const selectedHere = selection?.paragraphIndex === pIdx ? selection : null;
-            const composingNoteHere = noteComposer?.paragraphIndex === pIdx ? noteComposer : null;
-            const editingHere = editMode && editingParaIdx === pIdx;
+          const segments = segmentParagraphHighlights(para, spans);
+          const composingNoteHere = noteComposer?.paragraphIndex === pIdx ? noteComposer : null;
+          const editingHere = editMode && editingParaIdx === pIdx;
 
-            return (
-              <div key={pIdx} className="space-y-2.5">
-                {editingHere ? (
-                  <div className="space-y-2 rounded-xl border border-accent/40 bg-background p-3">
-                    <textarea
-                      rows={4}
-                      value={editingParaText}
-                      onChange={(e) => setEditingParaText(e.target.value)}
-                      className="w-full rounded-lg border border-border bg-surface p-2.5 font-serif text-sm leading-relaxed text-foreground focus:border-accent focus:outline-none"
-                    />
-                    <div className="flex justify-end gap-2 text-xs">
-                      <button
-                        type="button"
-                        onClick={() => setEditingParaIdx(null)}
-                        className="min-h-8 rounded-lg px-3 text-muted"
-                      >
-                        취소
-                      </button>
-                      <button
-                        type="button"
-                        disabled={savingEdit}
-                        onClick={handleSaveParagraphEdit}
-                        className="min-h-8 rounded-lg bg-foreground px-3.5 font-semibold text-background disabled:opacity-60"
-                      >
-                        {savingEdit ? "저장 중…" : "문단 저장"}
-                      </button>
-                    </div>
+          return (
+            <div key={pIdx} className="space-y-3">
+              {editingHere ? (
+                <div className="space-y-2 rounded-xl border border-border bg-surface p-3">
+                  <textarea
+                    rows={4}
+                    value={editingParaText}
+                    onChange={(e) => setEditingParaText(e.target.value)}
+                    className="w-full resize-none bg-transparent font-serif text-sm leading-relaxed text-foreground focus:outline-none"
+                  />
+                  <div className="flex justify-end gap-2 text-xs">
+                    <button
+                      type="button"
+                      onClick={() => setEditingParaIdx(null)}
+                      className="px-2.5 py-1 text-muted"
+                    >
+                      취소
+                    </button>
+                    <button
+                      type="button"
+                      disabled={savingEdit}
+                      onClick={handleSaveParagraphEdit}
+                      className="rounded-lg bg-foreground px-3 py-1 font-semibold text-background disabled:opacity-50"
+                    >
+                      {savingEdit ? "저장 중…" : "저장"}
+                    </button>
                   </div>
-                ) : (
-                  <p
-                    ref={(el) => {
-                      paragraphRefs.current[pIdx] = el;
-                    }}
-                    onClick={() => {
-                      if (editMode) {
-                        setEditingParaIdx(pIdx);
-                        setEditingParaText(para);
-                      }
-                    }}
-                    className={`font-serif text-[16.5px] leading-[1.92] text-foreground selection:bg-accent/20 ${
-                      editMode
-                        ? "cursor-pointer rounded-lg p-1.5 -m-1.5 transition-colors hover:bg-accent/10"
-                        : ""
-                    }`}
-                  >
-                    {segments.map((seg, sIdx) =>
-                      seg.highlight ? (
-                        <mark
-                          key={sIdx}
-                          className={`bg-transparent text-foreground ${HIGHLIGHT_CLASSES[seg.highlight.kind]}`}
+                </div>
+              ) : (
+                <p
+                  ref={(el) => {
+                    paragraphRefs.current[pIdx] = el;
+                  }}
+                  onClick={() => {
+                    if (editMode) {
+                      setEditingParaIdx(pIdx);
+                      setEditingParaText(para);
+                    }
+                  }}
+                  className={`font-serif text-[17px] leading-[1.96] text-foreground selection:bg-accent/20 ${
+                    editMode
+                      ? "cursor-pointer rounded-lg p-1.5 -m-1.5 transition-colors hover:bg-surface"
+                      : ""
+                  }`}
+                >
+                  {segments.map((seg, sIdx) =>
+                    seg.highlight ? (
+                      <mark
+                        key={sIdx}
+                        className={`bg-transparent text-foreground ${HIGHLIGHT_CLASSES[seg.highlight.kind]}`}
+                      >
+                        {seg.text}
+                      </mark>
+                    ) : (
+                      <span key={sIdx}>{seg.text}</span>
+                    ),
+                  )}
+                </p>
+              )}
+
+              {/* Minimal Margin Note Composer */}
+              {composingNoteHere && (
+                <div className="space-y-2.5 rounded-xl border border-border bg-surface p-3.5 text-xs">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex gap-1.5">
+                      {(["thought", "question", "counter"] as const).map((k) => (
+                        <button
+                          key={k}
+                          type="button"
+                          onClick={() => setNoteComposer({ ...composingNoteHere, kind: k })}
+                          className={`rounded-md px-2 py-0.5 font-medium transition-colors ${
+                            composingNoteHere.kind === k
+                              ? "bg-foreground text-background"
+                              : "text-muted hover:text-foreground"
+                          }`}
                         >
-                          {seg.text}
-                        </mark>
-                      ) : (
-                        <span key={sIdx}>{seg.text}</span>
-                      ),
+                          {ANNOTATION_KIND_LABELS_KO[k]}
+                        </button>
+                      ))}
+                    </div>
+                    {composingNoteHere.anchor.quoteText && (
+                      <span className="max-w-[48%] truncate font-serif text-muted">
+                        “{composingNoteHere.anchor.quoteText}”
+                      </span>
                     )}
-                  </p>
-                )}
-
-                {/* Compact Selection Action Pill (only visible when user drags text here) */}
-                {selectedHere && !composingNoteHere && (
-                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-accent/40 bg-background px-3 py-2 text-xs shadow-xs">
-                    <span className="max-w-[46%] truncate font-serif text-muted">
-                      “{selectedHere.anchor.quoteText}”
-                    </span>
-                    <div className="flex items-center gap-1.5">
-                      <button
-                        type="button"
-                        onClick={handleOpenNoteFromSelection}
-                        className="min-h-8 rounded-lg border border-border bg-surface px-2.5 font-semibold text-foreground hover:border-accent/50"
-                      >
-                        여백 메모
-                      </button>
-                      <button
-                        type="button"
-                        disabled={savingVocab}
-                        onClick={handleOneTapVocabSave}
-                        className="min-h-8 rounded-lg bg-accent px-2.5 font-semibold text-accent-foreground disabled:opacity-60"
-                      >
-                        {savingVocab ? "AI 뜻 저장 중…" : "AI 단어장"}
-                      </button>
-                      <button
-                        type="button"
-                        aria-label="선택 닫기"
-                        onClick={() => {
-                          setSelection(null);
-                          window.getSelection()?.removeAllRanges();
-                        }}
-                        className="min-h-8 px-1.5 text-muted hover:text-foreground"
-                      >
-                        ✕
-                      </button>
-                    </div>
                   </div>
-                )}
 
-                {/* Minimal Inline Margin Note Composer */}
-                {composingNoteHere && (
-                  <div className="space-y-2.5 rounded-xl border border-accent/40 bg-background p-3 text-xs">
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="flex gap-1">
-                        {(["thought", "question", "counter"] as const).map((k) => (
-                          <button
-                            key={k}
-                            type="button"
-                            onClick={() => setNoteComposer({ ...composingNoteHere, kind: k })}
-                            className={`rounded-lg px-2.5 py-1 font-semibold transition-colors ${
-                              composingNoteHere.kind === k
-                                ? "bg-foreground text-background"
-                                : "bg-surface text-muted"
-                            }`}
-                          >
-                            {ANNOTATION_KIND_LABELS_KO[k]}
-                          </button>
-                        ))}
-                      </div>
-                      {composingNoteHere.anchor.quoteText && (
-                        <span className="max-w-[45%] truncate font-serif text-muted">
-                          “{composingNoteHere.anchor.quoteText}”
-                        </span>
-                      )}
-                    </div>
+                  <textarea
+                    rows={2}
+                    autoFocus
+                    value={composingNoteHere.note}
+                    onChange={(e) =>
+                      setNoteComposer({ ...composingNoteHere, note: e.target.value })
+                    }
+                    placeholder="떠오른 생각이나 의문, 반론을 적어 보세요"
+                    className="w-full resize-none bg-transparent text-xs leading-relaxed text-foreground focus:outline-none"
+                  />
 
-                    <textarea
-                      rows={2}
-                      autoFocus
-                      value={composingNoteHere.note}
-                      onChange={(e) =>
-                        setNoteComposer({ ...composingNoteHere, note: e.target.value })
-                      }
-                      placeholder="떠오른 생각, 의문, 혹은 반론을 짧게 남겨 두세요."
-                      className="w-full rounded-lg border border-border bg-surface p-2.5 text-xs leading-relaxed text-foreground focus:border-accent focus:outline-none"
-                    />
-
-                    <div className="flex justify-end gap-2">
-                      <button
-                        type="button"
-                        onClick={() => setNoteComposer(null)}
-                        className="min-h-8 rounded-lg px-2.5 text-muted"
-                      >
-                        취소
-                      </button>
-                      <button
-                        type="button"
-                        disabled={savingNote}
-                        onClick={handleSaveNote}
-                        className="min-h-8 rounded-lg bg-accent px-3.5 font-semibold text-accent-foreground disabled:opacity-60"
-                      >
-                        {savingNote ? "저장 중…" : "메모 남기기"}
-                      </button>
-                    </div>
+                  <div className="flex justify-end gap-2 border-t border-border/60 pt-2">
+                    <button
+                      type="button"
+                      onClick={() => setNoteComposer(null)}
+                      className="px-2 py-1 text-muted"
+                    >
+                      취소
+                    </button>
+                    <button
+                      type="button"
+                      disabled={savingNote}
+                      onClick={handleSaveNote}
+                      className="rounded-lg bg-foreground px-3 py-1 font-semibold text-background disabled:opacity-50"
+                    >
+                      {savingNote ? "저장 중…" : "저장"}
+                    </button>
                   </div>
-                )}
-
-                {/* Saved Margin Notes */}
-                {paraAnnotations.length > 0 && (
-                  <div className="space-y-1.5 pt-0.5">
-                    {paraAnnotations.map((ann) => (
-                      <div
-                        key={ann.id}
-                        className="rounded-xl border border-border/80 bg-background/75 px-3 py-2 text-xs"
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          <div className="flex min-w-0 items-center gap-1.5">
-                            <span
-                              className={`shrink-0 rounded-md px-1.5 py-0.5 text-[11px] font-semibold ${NOTE_BADGE_CLASSES[ann.kind]}`}
-                            >
-                              {ANNOTATION_KIND_LABELS_KO[ann.kind]}
-                            </span>
-                            {ann.quoteText && (
-                              <span className="truncate font-serif text-muted">
-                                “{ann.quoteText}”
-                              </span>
-                            )}
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() => handleDeleteNote(ann.id)}
-                            className="shrink-0 text-[11px] text-muted hover:text-bad"
-                          >
-                            삭제
-                          </button>
-                        </div>
-                        <p className="mt-1 leading-relaxed text-foreground">{ann.note}</p>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-            );
-          })}
-        </div>
-
-        {inlineError && <p className="mt-4 text-xs text-bad">{inlineError}</p>}
-      </section>
-
-      {/* Quiet Collapsible Vocab Drawer */}
-      {cards.length > 0 && (
-        <details className="rounded-2xl border border-border bg-surface px-5 py-3.5 text-xs">
-          <summary className="flex cursor-pointer list-none items-center justify-between font-semibold text-foreground">
-            <span>이 글에서 담은 단어 카드 ({cards.length}장)</span>
-            <span className="text-accent">펼쳐보기</span>
-          </summary>
-          <ul className="mt-3 divide-y divide-border">
-            {cards.map((c) => (
-              <li key={c.id} className="flex items-start justify-between gap-3 py-2.5">
-                <div className="space-y-0.5">
-                  <p className="font-serif text-sm font-bold text-foreground">{c.frontText}</p>
-                  <p className="whitespace-pre-line text-muted">{c.backText}</p>
-                </div>
-                <span className="shrink-0 rounded-md bg-surface-subtle px-1.5 py-0.5 text-[11px] text-muted">
-                  {CARD_TYPE_LABELS_KO[c.cardType]}
-                </span>
-              </li>
-            ))}
-          </ul>
-          <div className="mt-2 pt-2 border-t border-border text-right">
-            <Link href="/review" className="font-semibold text-accent underline underline-offset-4">
-              복습 덱으로 이동 →
-            </Link>
-          </div>
-        </details>
-      )}
-
-      {/* Streamlined Feedback Card (Shown only after at least one submission) */}
-      {latestOutput && (
-        <section
-          ref={feedbackRef}
-          className="rounded-2xl border border-border bg-surface p-5 sm:p-6 space-y-4"
-        >
-          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-            <div className="flex items-center gap-2">
-              <span className="rounded-md bg-foreground px-2 py-0.5 font-semibold text-background">
-                {OUTPUT_TYPE_LABELS_KO[latestOutput.outputType]}
-              </span>
-              <span className="rounded-md bg-surface-subtle px-2 py-0.5 font-semibold text-foreground">
-                {LANGUAGE_SHORT[article.language]} → {LANGUAGE_SHORT[latestOutput.outputLanguage]}
-              </span>
-            </div>
-            <button
-              type="button"
-              onClick={() => {
-                const retryKey = getDraftStorageKey(
-                  article.id,
-                  latestOutput.outputType,
-                  latestOutput.outputLanguage,
-                );
-                setOutputType(latestOutput.outputType);
-                setOutputLanguage(latestOutput.outputLanguage);
-                updateDraftContent(latestOutput.content, retryKey);
-                setSheetOpen(true);
-              }}
-              className="font-semibold text-accent underline underline-offset-4"
-            >
-              이 문장 다듬어 다시 채점받기
-            </button>
-          </div>
-
-          <blockquote className="rounded-xl bg-background p-3.5 text-sm leading-relaxed text-foreground">
-            {latestOutput.content}
-          </blockquote>
-
-          {latestOutput.feedback && (
-            <>
-              <div className="grid grid-cols-2 gap-3">
-                <div className="rounded-xl border border-border bg-background p-3.5">
-                  <p className="text-xs text-muted">내용 이해</p>
-                  <p className="mt-0.5 font-serif text-2xl font-bold text-foreground">
-                    {latestOutput.feedback.comprehensionScore}
-                    <span className="ml-0.5 text-xs font-normal text-muted">/ 100</span>
-                  </p>
-                </div>
-                <div className="rounded-xl border border-border bg-background p-3.5">
-                  <p className="text-xs text-muted">
-                    언어 표현 ({LANGUAGE_LABELS_KO[latestOutput.outputLanguage]})
-                  </p>
-                  <p className="mt-0.5 font-serif text-2xl font-bold text-foreground">
-                    {latestOutput.feedback.expressionScore}
-                    <span className="ml-0.5 text-xs font-normal text-muted">/ 100</span>
-                  </p>
-                </div>
-              </div>
-
-              <p className="text-sm leading-relaxed text-foreground">
-                {latestOutput.feedback.coachingKo}
-              </p>
-
-              {latestOutput.feedback.rewrites[0] && (
-                <div className="rounded-xl border border-border bg-background p-3.5 text-xs space-y-1">
-                  <p className="font-semibold text-muted">자연스러운 표현 제안</p>
-                  <p className="text-muted line-through">
-                    {latestOutput.feedback.rewrites[0].original}
-                  </p>
-                  <p className="font-semibold text-good">
-                    → {latestOutput.feedback.rewrites[0].improved}
-                  </p>
-                  <p className="text-muted">{latestOutput.feedback.rewrites[0].reasonKo}</p>
                 </div>
               )}
 
-              {/* Progressive Disclosure for Full Rubric, Missed Points, Previous Tries & Reference Summary */}
-              <details className="rounded-xl border border-border bg-background px-4 py-3 text-xs">
-                <summary className="cursor-pointer font-semibold text-muted hover:text-foreground">
-                  세부 채점표 · 놓친 포인트 · 기준 요약 보기
-                </summary>
-                <div className="mt-3 space-y-3 pt-2 border-t border-border">
-                  <p className="text-muted">
-                    세부 점수: 핵심 {latestOutput.feedback.rubricBreakdown.coreCoverage}/5 · 정확성{" "}
-                    {latestOutput.feedback.rubricBreakdown.accuracy}/5 · 간결성{" "}
-                    {latestOutput.feedback.rubricBreakdown.conciseness}/5 · 문법{" "}
-                    {latestOutput.feedback.rubricBreakdown.grammar}/5 · 자연스러움{" "}
-                    {latestOutput.feedback.rubricBreakdown.naturalness}/5
-                  </p>
-
-                  {latestOutput.feedback.strengthsKo.length > 0 && (
-                    <div>
-                      <p className="font-semibold text-good">잘 짚은 점</p>
-                      <ul className="mt-1 list-disc pl-4 space-y-1 text-foreground">
-                        {latestOutput.feedback.strengthsKo.map((s, i) => (
-                          <li key={i}>{s}</li>
-                        ))}
-                      </ul>
-                    </div>
-                  )}
-
-                  {latestOutput.feedback.missedPointsKo.length > 0 && (
-                    <div>
-                      <p className="font-semibold text-accent">보완하면 좋을 핵심</p>
-                      <ul className="mt-1 list-disc pl-4 space-y-1 text-foreground">
-                        {latestOutput.feedback.missedPointsKo.map((m, i) => (
-                          <li key={i}>{m}</li>
-                        ))}
-                      </ul>
-                    </div>
-                  )}
-
-                  {latestOutput.feedback.rewrites.slice(1).map((rw, idx) => (
-                    <div key={idx} className="rounded-lg bg-surface p-2.5 space-y-1">
-                      <p className="text-muted line-through">{rw.original}</p>
-                      <p className="font-semibold text-good">→ {rw.improved}</p>
-                      <p className="text-muted">{rw.reasonKo}</p>
+              {/* Quiet Left-Bordered Margin Notes (No full boxes) */}
+              {paraAnnotations.length > 0 && (
+                <div className="space-y-2 pl-1">
+                  {paraAnnotations.map((ann) => (
+                    <div
+                      key={ann.id}
+                      className="border-l-2 border-accent/45 pl-3 text-xs leading-relaxed"
+                    >
+                      <div className="flex items-baseline justify-between gap-2 text-[11px] text-muted">
+                        <span className="truncate">
+                          <strong className="font-semibold text-accent">
+                            {ANNOTATION_KIND_LABELS_KO[ann.kind]}
+                          </strong>
+                          {ann.quoteText ? ` · “${ann.quoteText}”` : ""}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteNote(ann.id)}
+                          className="shrink-0 hover:text-bad"
+                        >
+                          삭제
+                        </button>
+                      </div>
+                      <p className="mt-0.5 text-foreground">{ann.note}</p>
                     </div>
                   ))}
-
-                  {article.referencePoints && (
-                    <div className="rounded-lg bg-surface p-3 space-y-1.5 text-muted leading-relaxed">
-                      <p>
-                        <strong className="text-foreground">중심 주장: </strong>
-                        {article.referencePoints.centralThesis}
-                      </p>
-                      <p>
-                        <strong className="text-foreground">기준 요약: </strong>
-                        {article.referencePoints.modelSummary}
-                      </p>
-                    </div>
-                  )}
-
-                  {outputs.length > 1 && (
-                    <div className="space-y-2 pt-1">
-                      <p className="font-semibold text-foreground">
-                        이전 제출 기록 ({outputs.length - 1}회)
-                      </p>
-                      {outputs.slice(1).map((prevOut) => (
-                        <div key={prevOut.id} className="rounded-lg bg-surface p-2.5 space-y-1">
-                          <div className="flex items-center justify-between text-[11px] text-muted">
-                            <span>
-                              {OUTPUT_TYPE_LABELS_KO[prevOut.outputType]} (
-                              {LANGUAGE_SHORT[prevOut.outputLanguage]})
-                            </span>
-                            {prevOut.feedback && (
-                              <span>
-                                이해 {prevOut.feedback.comprehensionScore} · 표현{" "}
-                                {prevOut.feedback.expressionScore}
-                              </span>
-                            )}
-                          </div>
-                          <p className="text-foreground">{prevOut.content}</p>
-                        </div>
-                      ))}
-                    </div>
-                  )}
                 </div>
-              </details>
+              )}
+            </div>
+          );
+        })}
+
+        {inlineError && <p className="text-xs text-bad">{inlineError}</p>}
+      </article>
+
+      {/* Quiet Hairline Vocab List (Reactive toggle label, zero heavy box) */}
+      {cards.length > 0 && (
+        <section className="border-t border-border/70 pt-4 text-xs">
+          <div className="flex items-center justify-between text-muted">
+            <button
+              type="button"
+              onClick={() => setShowCards((v) => !v)}
+              className="font-medium text-foreground hover:text-accent"
+            >
+              담은 단어 {cards.length}개 · {showCards ? "접기" : "보기"}
+            </button>
+            <Link href="/review" className="hover:text-foreground">
+              복습하러 가기 →
+            </Link>
+          </div>
+
+          {showCards && (
+            <ul className="mt-3 divide-y divide-border/60">
+              {cards.map((c) => (
+                <li key={c.id} className="py-2.5">
+                  <p className="font-serif text-sm font-bold text-foreground">{c.frontText}</p>
+                  <p className="mt-0.5 whitespace-pre-line text-muted">{c.backText}</p>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
+
+      {/* Flattened, Zero-Nesting Editorial Feedback Section */}
+      {latestOutput && (
+        <section
+          ref={feedbackRef}
+          className="space-y-5 border-t border-border pt-7"
+        >
+          {/* Single Score & Action Header */}
+          <div className="flex flex-wrap items-baseline justify-between gap-3">
+            <div className="flex items-baseline gap-4">
+              {fb && (
+                <>
+                  <div className="flex items-baseline gap-1.5">
+                    <span className="text-xs text-muted">이해</span>
+                    <span className="font-serif text-2xl font-bold text-foreground">
+                      {fb.comprehensionScore}
+                    </span>
+                  </div>
+                  <div className="flex items-baseline gap-1.5">
+                    <span className="text-xs text-muted">표현</span>
+                    <span className="font-serif text-2xl font-bold text-foreground">
+                      {fb.expressionScore}
+                    </span>
+                  </div>
+                </>
+              )}
+              <span className="text-xs text-muted">
+                {OUTPUT_TYPE_LABELS_KO[latestOutput.outputType]} ·{" "}
+                {LANGUAGE_LABELS_KO[latestOutput.outputLanguage]}
+              </span>
+            </div>
+
+            <div className="flex items-center gap-3 text-xs">
+              <button
+                type="button"
+                onClick={() => {
+                  const retryKey = getDraftStorageKey(
+                    article.id,
+                    latestOutput.outputType,
+                    latestOutput.outputLanguage,
+                  );
+                  setOutputType(latestOutput.outputType);
+                  setOutputLanguage(latestOutput.outputLanguage);
+                  updateDraftContent(latestOutput.content, retryKey);
+                  setSheetOpen(true);
+                }}
+                className="font-semibold text-accent hover:underline underline-offset-4"
+              >
+                다듬어 다시 쓰기
+              </button>
+              {latestOutput.outputType === "thesis" && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOutputType("summary");
+                    setSheetOpen(true);
+                  }}
+                  className="text-muted hover:text-foreground"
+                >
+                  전체 요약 쓰기
+                </button>
+              )}
+            </div>
+          </div>
+
+          {/* Unified User Sentence + Single Natural Polish (Zero duplicate strikethrough) */}
+          <div className="space-y-2 border-l-2 border-foreground/25 pl-4">
+            <p className="text-sm leading-relaxed text-foreground">
+              {latestOutput.content}
+            </p>
+            {showRewriteLine && topRewrite && (
+              <div className="space-y-0.5 pt-1 text-xs">
+                <p className="font-medium text-good">→ {topRewrite.improved}</p>
+                <p className="text-muted">{topRewrite.reasonKo}</p>
+              </div>
+            )}
+          </div>
+
+          {/* Clean Prose Coaching */}
+          {fb && (
+            <>
+              <p className="text-sm leading-relaxed text-muted">{fb.coachingKo}</p>
+
+              {/* Quiet Text Toggle for Rubric & Reference Summary */}
+              <div>
+                <button
+                  type="button"
+                  onClick={() => setShowRubricDetails((v) => !v)}
+                  className="text-xs font-medium text-muted underline underline-offset-4 hover:text-foreground"
+                >
+                  {showRubricDetails
+                    ? "세부 분석 접기"
+                    : "세부 항목 · 놓친 포인트 · 기준 요약 보기"}
+                </button>
+
+                {showRubricDetails && (
+                  <div className="mt-4 space-y-3 border-t border-border/60 pt-4 text-xs leading-relaxed text-muted">
+                    <p>
+                      핵심 반영 {fb.rubricBreakdown.coreCoverage}/5 · 정확성{" "}
+                      {fb.rubricBreakdown.accuracy}/5 · 간결성{" "}
+                      {fb.rubricBreakdown.conciseness}/5 · 문법{" "}
+                      {fb.rubricBreakdown.grammar}/5 · 자연스러움{" "}
+                      {fb.rubricBreakdown.naturalness}/5
+                    </p>
+
+                    {fb.missedPointsKo.length > 0 && (
+                      <div>
+                        <p className="font-semibold text-foreground">보완할 포인트</p>
+                        <ul className="mt-1 list-disc space-y-1 pl-4">
+                          {fb.missedPointsKo.map((m, i) => (
+                            <li key={i}>{m}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+
+                    {fb.strengthsKo.length > 0 && (
+                      <div>
+                        <p className="font-semibold text-foreground">잘 짚은 점</p>
+                        <ul className="mt-1 list-disc space-y-1 pl-4">
+                          {fb.strengthsKo.map((s, i) => (
+                            <li key={i}>{s}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+
+                    {article.referencePoints && (
+                      <div className="space-y-1.5 border-t border-border/60 pt-3">
+                        <p>
+                          <strong className="text-foreground">중심 주장: </strong>
+                          {article.referencePoints.centralThesis}
+                        </p>
+                        <p>
+                          <strong className="text-foreground">기준 요약: </strong>
+                          {article.referencePoints.modelSummary}
+                        </p>
+                      </div>
+                    )}
+
+                    {outputs.length > 1 && (
+                      <div className="space-y-2 border-t border-border/60 pt-3">
+                        <p className="font-semibold text-foreground">
+                          이전 제출 ({outputs.length - 1}회)
+                        </p>
+                        {outputs.slice(1).map((prevOut) => (
+                          <p key={prevOut.id}>
+                            <span className="text-foreground">
+                              [{OUTPUT_TYPE_LABELS_KO[prevOut.outputType]}
+                              {prevOut.feedback
+                                ? ` ${prevOut.feedback.comprehensionScore}/${prevOut.feedback.expressionScore}`
+                                : ""}
+                              ]
+                            </span>{" "}
+                            {prevOut.content}
+                          </p>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
             </>
           )}
         </section>
       )}
 
-      {/* Sticky Single-Action Writing Bar */}
-      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-background/95 backdrop-blur-md pb-[env(safe-area-inset-bottom)]">
-        <div className="mx-auto flex max-w-2xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
-          <div className="min-w-0 text-xs text-muted">
-            {latestOutput?.feedback ? (
-              <span>
-                이해 <strong className="text-foreground">{latestOutput.feedback.comprehensionScore}</strong> · 표현{" "}
-                <strong className="text-foreground">{latestOutput.feedback.expressionScore}</strong>
-              </span>
-            ) : hasSavedDraft ? (
-              <span className="text-accent font-medium">작성 중인 초안이 저장되어 있어요</span>
-            ) : (
-              <span className="truncate">다 읽었다면 한 줄로 핵심을 남겨 보세요</span>
-            )}
+      {/* Floating Selection Pill (Fixed near bottom, zero layout shift) */}
+      {selection && !noteComposer && (
+        <div className="fixed inset-x-0 bottom-5 z-40 flex justify-center px-4 pb-[env(safe-area-inset-bottom)]">
+          <div className="flex max-w-md items-center gap-2 rounded-full border border-border bg-surface px-3.5 py-2 text-xs shadow-xl">
+            <span className="max-w-36 truncate font-serif text-muted">
+              “{selection.anchor.quoteText}”
+            </span>
+            <button
+              type="button"
+              onClick={handleOpenNoteFromSelection}
+              className="rounded-full px-2.5 py-1 font-semibold text-foreground hover:bg-surface-subtle"
+            >
+              여백 메모
+            </button>
+            <button
+              type="button"
+              disabled={savingVocab}
+              onClick={handleOneTapVocabSave}
+              className="rounded-full bg-foreground px-3 py-1 font-semibold text-background disabled:opacity-50"
+            >
+              {savingVocab ? "저장 중…" : "AI 단어장"}
+            </button>
+            <button
+              type="button"
+              aria-label="선택 닫기"
+              onClick={() => {
+                setSelection(null);
+                window.getSelection()?.removeAllRanges();
+              }}
+              className="px-1 text-muted hover:text-foreground"
+            >
+              ✕
+            </button>
           </div>
+        </div>
+      )}
 
+      {/* Minimal Floating Writing Pill (Shown only before first graded attempt so it never covers feedback) */}
+      {!latestOutput && !selection && !sheetOpen && (
+        <div className="fixed inset-x-0 bottom-5 z-30 flex justify-center px-4 pb-[env(safe-area-inset-bottom)]">
           <button
             type="button"
             onClick={() => setSheetOpen(true)}
-            className="shrink-0 rounded-xl bg-accent px-4 py-2.5 text-xs font-semibold text-accent-foreground transition-opacity hover:opacity-90"
+            className="rounded-full bg-foreground px-5 py-2.5 text-xs font-semibold text-background shadow-lg transition-opacity hover:opacity-90"
           >
-            {latestOutput ? "다시 쓰기 · 요약 확장" : "한 줄 핵심 적기"}
+            {hasSavedDraft ? "한 줄 핵심 이어 쓰기 →" : "한 줄 핵심 적기"}
           </button>
         </div>
-      </div>
+      )}
 
       {/* Focused Writing Bottom Sheet */}
       {sheetOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 backdrop-blur-[1px] sm:items-center sm:p-4"
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 backdrop-blur-[1px] sm:items-center sm:p-4"
           onClick={(e) => {
             if (e.target === e.currentTarget && !grading) setSheetOpen(false);
           }}
         >
-          <div className="w-full max-w-2xl rounded-t-3xl border border-border bg-surface p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-2xl sm:rounded-3xl sm:p-6 space-y-4">
-            <div className="flex items-center justify-between">
-              <div>
-                <h2 className="font-serif text-lg font-bold text-foreground">
-                  내 언어로 정리하기
-                </h2>
-                <p className="text-[11px] text-muted">
-                  {hasSavedDraft ? "초안 자동 저장됨" : "원문을 보지 않고 떠오르는 핵심을 적어 보세요"}
-                </p>
-              </div>
+          <div className="w-full max-w-xl rounded-t-3xl border border-border bg-surface p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-2xl sm:rounded-2xl sm:p-6 space-y-4">
+            <div className="flex items-baseline justify-between">
+              <h2 className="font-serif text-lg font-bold text-foreground">
+                내 말로 정리하기
+              </h2>
               <button
                 type="button"
                 disabled={grading}
                 onClick={() => setSheetOpen(false)}
-                className="rounded-lg px-2.5 py-1 text-xs font-medium text-muted hover:text-foreground"
+                className="text-xs text-muted hover:text-foreground"
               >
                 닫기
               </button>
@@ -960,13 +933,13 @@ export function ReaderWorkspace({
 
             <form onSubmit={handleGradeSubmit} className="space-y-3.5">
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                <div className="inline-flex rounded-xl border border-border bg-background p-1">
+                <div className="flex gap-1 rounded-lg bg-background p-0.5">
                   {(["thesis", "summary"] as const).map((t) => (
                     <button
                       key={t}
                       type="button"
                       onClick={() => setOutputType(t)}
-                      className={`min-h-8 rounded-lg px-3 font-semibold transition-colors ${
+                      className={`min-h-7.5 rounded-md px-2.5 font-medium transition-colors ${
                         outputType === t
                           ? "bg-foreground text-background"
                           : "text-muted hover:text-foreground"
@@ -977,15 +950,15 @@ export function ReaderWorkspace({
                   ))}
                 </div>
 
-                <div className="inline-flex rounded-xl border border-border bg-background p-1">
+                <div className="flex gap-1 rounded-lg bg-background p-0.5">
                   {(["ko", "en", "ja"] as const).map((lang) => (
                     <button
                       key={lang}
                       type="button"
                       onClick={() => setOutputLanguage(lang)}
-                      className={`min-h-8 rounded-lg px-2.5 font-semibold transition-colors ${
+                      className={`min-h-7.5 rounded-md px-2.5 font-medium transition-colors ${
                         outputLanguage === lang
-                          ? "bg-accent text-accent-foreground"
+                          ? "bg-foreground text-background"
                           : "text-muted hover:text-foreground"
                       }`}
                     >
@@ -1002,25 +975,26 @@ export function ReaderWorkspace({
                 onChange={(e) => updateDraftContent(e.target.value)}
                 placeholder={
                   outputType === "thesis"
-                    ? `${LANGUAGE_LABELS_KO[outputLanguage]}로 이 글의 핵심 주장을 한 문장으로 적어 보세요.`
+                    ? `${LANGUAGE_LABELS_KO[outputLanguage]}로 핵심 주장을 한 문장으로 적어 보세요.`
                     : `${LANGUAGE_LABELS_KO[outputLanguage]}로 중심 주장과 핵심 논거를 3~5문장으로 요약해 보세요.`
                 }
-                className="w-full rounded-xl border border-border bg-background p-3.5 text-sm leading-relaxed text-foreground placeholder:text-muted/65 focus:border-accent focus:outline-none"
+                className="w-full resize-none rounded-xl border border-border bg-background p-3.5 text-sm leading-relaxed text-foreground placeholder:text-muted/60 focus:border-foreground/30 focus:outline-none"
               />
 
-              {gradeError && (
-                <p role="alert" className="rounded-xl bg-bad/10 px-3.5 py-2.5 text-xs text-bad">
-                  {gradeError}
-                </p>
-              )}
+              {gradeError && <p className="text-xs text-bad">{gradeError}</p>}
 
-              <button
-                type="submit"
-                disabled={grading}
-                className="flex min-h-12 w-full items-center justify-center rounded-xl bg-accent px-4 text-sm font-semibold text-accent-foreground transition-opacity hover:opacity-90 disabled:opacity-60"
-              >
-                {grading ? "채점하는 중…" : "제출하고 AI 피드백 받기"}
-              </button>
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-[11px] text-muted">
+                  {hasSavedDraft ? "초안 자동 저장됨" : ""}
+                </span>
+                <button
+                  type="submit"
+                  disabled={grading}
+                  className="rounded-xl bg-foreground px-5 py-2.5 text-xs font-semibold text-background transition-opacity hover:opacity-90 disabled:opacity-50"
+                >
+                  {grading ? "채점 중…" : "채점받기 →"}
+                </button>
+              </div>
             </form>
           </div>
         </div>

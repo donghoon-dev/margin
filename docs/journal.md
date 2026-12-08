@@ -32,3 +32,7 @@
   - Simplified navigation from 4 bottom tabs to 3 (`오늘 · 복습 · 서재`), hiding the bottom nav inside `/articles/[id]` so the Reader owns a single sticky writing bar.
   - Rebuilt `ReaderWorkspace` into a distraction-free book view: stripped 30+ per-paragraph header buttons, added debounced `selectionchange` selection pill, 1-tap `quickCreateVocabCardAction` (with Japanese furigana reading prompt + undo toast), focused bottom writing sheet with `useSyncExternalStore` local draft auto-save, and progressive-disclosure grading feedback.
   - Added reading duration estimates (`estimateReadingMinutes`) and a 6-item trilingual + analytical exam curated reading shelf (`CURATED_READINGS`).
+- Executed live end-to-end Chrome verification on `https://margin-mu-pink.vercel.app` (confirming article creation, 1-tap AI vocab card, live Gemini 100/100 grading, `/review`, and `/archive`) and shipped **`v0.3.0` Ultra-Minimal Paper Edition**:
+  - Removed stacked card boxes across `/today`, `/articles/[id]`, `/review`, and `/archive` in favor of a single composer sheet + quiet hairline dividers (`divide-y`).
+  - Unboxed Reader paragraphs directly onto the warm paper canvas, converted selection actions and vocab confirmation toast to fixed floating pills (eliminating layout shift), auto-retired the floating bottom writing button once feedback is present, and flattened feedback to remove 4-layer nested boxes and duplicated user sentence strikethroughs.
+  - Shortened CJK auto-derived fallback titles (`≤28` chars) so pasted Korean/Japanese prose renders as a crisp 1-line title.

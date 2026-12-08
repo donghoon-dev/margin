@@ -34,6 +34,11 @@ describe("text utilities", () => {
     const raw = "# 생각하는 힘에 대하여\n\n좋은 글을 읽는 것만으로는 부족하다.";
     expect(deriveTitleFromText(raw)).toBe("생각하는 힘에 대하여");
 
+    const longJapaneseNews =
+      "先月、岡山市の小学校の授業で江戸時代の鎖国政策などを取り上げた際、教諭が教科書に載っていた「踏み絵」の写真をコピーして児童に踏ませていたことがわかりました。";
+    const derivedJa = deriveTitleFromText(longJapaneseNews);
+    expect(derivedJa.length).toBeLessThanOrEqual(28);
+
     const para =
       "Passive reading feels comfortable. Active writing exposes gaps in understanding. That friction is where growth happens.";
     expect(extractContextSentence(para, "exposes gaps")).toBe(

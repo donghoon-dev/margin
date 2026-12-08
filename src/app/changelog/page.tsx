@@ -17,6 +17,19 @@ export default function ChangelogPage() {
       <div className="space-y-4">
         <article className="rounded-2xl border border-border bg-surface p-6">
           <div className="flex items-baseline justify-between">
+            <h2 className="font-serif text-lg font-bold">v0.3.0 — 종이와 먹(Paper & Hairline) 초간결 UI</h2>
+            <span className="text-xs text-muted">2026-12-08</span>
+          </div>
+          <ul className="mt-3 list-disc space-y-1.5 pl-4 text-sm leading-relaxed text-muted">
+            <li>홈 화면 박스 중첩 제거: 단일 입력 시트 1개와 가는 구분선(hairline) 목록만으로 단순화</li>
+            <li>읽기 화면 외곽 카드 프레임 제거 및 레이아웃 밀림 없는 하단 플로팅 선택 캡슐·상단 토스트 적용</li>
+            <li>채점 피드백 4중 중첩 박스 및 제출 문장 중복 표시 제거</li>
+            <li>복습·서재 화면 영문 상단 라벨 제거 및 구분선 기반 리스트로 정돈</li>
+          </ul>
+        </article>
+
+        <article className="rounded-2xl border border-border bg-surface p-6">
+          <div className="flex items-baseline justify-between">
             <h2 className="font-serif text-lg font-bold">v0.2.0 — 미니멀 에디토리얼 UX & 원탭 학습 흐름</h2>
             <span className="text-xs text-muted">2026-12-08</span>
           </div>
