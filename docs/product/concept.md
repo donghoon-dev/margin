@@ -20,13 +20,7 @@ Crucially, **Margin is the exact inverse of passive AI summarizers**: AI never s
 
 - **Primary User**: Built for daily personal use by the creator across mobile (PWA) and desktop, with multi-user-ready isolation (`user_id` + RLS) from Day 1.
 - **UI/UX & Feedback Language**: **Korean-only (`ko`)** in polite editorial style (`해요체`). No multi-locale UI dictionaries or `[lang]` route prefixes ([ADR 0002](../adr/0002-nextjs-pwa-korean-ui-on-vercel.md)).
-- **Content & Output Languages**: Every article and user output independently supports **Korean (`ko`)**, **English (`en`)**, and **Japanese (`ja`)**:
-
-| Reading → Writing | Example | Training Effect |
-| --- | --- | --- |
-| Same language | `en` article → `en` summary | Reading comprehension + composition in target language |
-| Cross-foreign language | `en` article → `ja` summary | Verifies deep conceptual understanding + active target composition |
-| Foreign → Native (`ko`) | `ja` article → `ko` summary | Isolates pure foreign-language reading comprehension without output bottleneck |
+- **Content & Output Languages ([ADR 0006](../adr/0006-korean-only-writing-and-single-call-grading.md))**: Source articles and SRS vocabulary cards support **Korean (`ko`)**, **English (`en`)**, and **Japanese (`ja`)**, while user summaries and theses are written strictly in **Korean (`ko`)** so every reading session focuses on comprehension and crisp native-language synthesis without foreign-composition friction.
 
 ---
 
@@ -43,7 +37,7 @@ A single article moves through up to six stages. **The daily minimum unit is Rea
    - Highlight passages and attach inline margin notes categorized as **Thought (`생각`)**, **Question (`의문`)**, or **Counterargument (`반론`)**, anchored by paragraph index + exact quote + short context prefix/suffix so typo edits never break highlights ([ADR 0005](../adr/0005-in-app-srs-and-quote-anchored-annotations.md)).
    - Select unfamiliar words or strong expressions directly in the reader to save as in-app SRS cards with their source sentence.
 3. **Output (`출력`)**:
-   - Choose output language (`ko` / `en` / `ja`) and output track ([ADR 0004](../adr/0004-ai-grading-cached-rubric-and-ocr.md)):
+   - Write in Korean (`ko`) across two tracks ([ADR 0004](../adr/0004-ai-grading-cached-rubric-and-ocr.md), [ADR 0006](../adr/0006-korean-only-writing-and-single-call-grading.md)):
      - **`한 줄 핵심` (`thesis`)**: Busy-day minimum unit (1 sentence capturing the author's central claim).
      - **`전체 요약` (`summary`)**: Standard 3–5 sentence structured summary covering main claim and key supporting premises.
    - *Phase 2+ expansions*: Argument decomposition (`claim / evidence / hidden premise / weak link`), counterargument writing, and spoken summary (STT).

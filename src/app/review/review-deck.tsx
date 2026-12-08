@@ -199,21 +199,21 @@ export function ReviewDeck({
             value={frontText}
             onChange={(e) => setFrontText(e.target.value)}
             placeholder="단어 또는 표현"
-            className="min-h-9 w-full border-b border-border bg-transparent text-sm text-foreground focus:border-foreground focus:outline-none"
+            className="min-h-9 w-full border-b border-border bg-transparent text-base text-foreground focus:border-foreground focus:outline-none sm:text-sm"
           />
           <input
             type="text"
             value={backText}
             onChange={(e) => setBackText(e.target.value)}
             placeholder="뜻 · 읽기 · 어감 메모"
-            className="min-h-9 w-full border-b border-border bg-transparent text-sm text-foreground focus:border-foreground focus:outline-none"
+            className="min-h-9 w-full border-b border-border bg-transparent text-base text-foreground focus:border-foreground focus:outline-none sm:text-sm"
           />
           <input
             type="text"
             value={contextSentence}
             onChange={(e) => setContextSentence(e.target.value)}
             placeholder="문맥 예문 (선택)"
-            className="min-h-9 w-full border-b border-border/60 bg-transparent text-xs text-foreground focus:border-foreground focus:outline-none"
+            className="min-h-9 w-full border-b border-border/60 bg-transparent text-base text-foreground focus:border-foreground focus:outline-none sm:text-xs"
           />
           <div className="flex justify-end pt-1">
             <button

@@ -70,6 +70,9 @@ describe("text utilities", () => {
       const meta = getCuratedReadingMeta(item);
       expect(meta.paragraphsCount).toBeGreaterThanOrEqual(2);
       expect(meta.minutes).toBeGreaterThanOrEqual(1);
+      expect(item.referencePoints.centralThesis.length).toBeGreaterThan(10);
+      expect(item.referencePoints.keyPoints.length).toBeGreaterThanOrEqual(2);
+      expect(item.referencePoints.modelSummary.length).toBeGreaterThan(20);
     }
   });
 });

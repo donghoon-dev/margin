@@ -26,15 +26,15 @@ Before making changes in any session, read in order:
 
 ## 3. Margin Domain & Architecture Rules
 
-- **What This Is**: A personal daily reading, critical-thinking, trilingual writing (`ko` / `en` / `ja`), and built-in spaced-repetition (SRS) web app. Tagline: **"읽고, 적고, 내 것으로."** (*Read, annotate, make it yours.*)
+- **What This Is**: A personal daily trilingual reading (`ko` / `en` / `ja`), critical-thinking, Korean summary/thesis writing (`ko`), and built-in spaced-repetition (SRS) web app. Tagline: **"읽고, 적고, 내 것으로."** (*Read, annotate, make it yours.*)
 - **Core Philosophy**:
   > *"If Anki trains memory, Margin trains comprehension, critical thought, and active expression."*
-  - Margin **never** summarizes articles passively in place of the reader. The user reads, highlights, writes inline margin notes, and produces an output (`thesis` one-liner on busy days, `summary` on normal days) in a chosen target language (`ko`, `en`, or `ja`). AI acts strictly as a rubric-anchored grader, coach, and OCR extractor.
+  - Margin **never** summarizes articles passively in place of the reader. The user reads, highlights, writes inline margin notes, and produces a Korean output (`thesis` one-liner on busy days, `summary` on normal days). AI acts strictly as a rubric-anchored grader, coach, and OCR extractor.
 - **Target Audience & Judgment Criterion**: Built primarily for daily personal use by the creator, architected from Day 1 with `user_id` + PostgreSQL RLS isolation. Every UX choice is judged by **"Do I want to open and finish a session every day with minimal friction?"**
 - **Language Policy**:
   - **Repository Docs, Code & Commits**: English.
   - **UI/UX & AI Feedback Explanations**: **Korean-only (`ko`)**, polite editorial tone (`해요체`, `word-break: keep-all`, no gamey slang). No i18n routing (`[lang]`) or multi-locale UI dictionaries.
-  - **Training Content & Outputs**: Articles and user outputs independently support Korean (`ko`), English (`en`), and Japanese (`ja`), scoring **Comprehension (내용 이해)** separately from **Expression (언어 표현)**.
+  - **Training Content & Outputs ([ADR 0006](docs/adr/0006-korean-only-writing-and-single-call-grading.md))**: Source articles and SRS vocabulary cards support Korean (`ko`), English (`en`), and Japanese (`ja`), while user outputs (`thesis` / `summary`) are composed strictly in Korean (`ko`), scoring **Comprehension (내용 이해)** separately from **Expression (문장 표현: 한국어 명료성·비번역투)**.
 - **Backend & Storage Invariants**:
   - **Stack**: Next.js (App Router PWA) on Vercel (`icn1` Seoul) + Supabase (`@supabase/ssr`, Google Sign-In required) + server-only Gemini REST adapter with Zod schema validation and offline `MockProvider`.
   - **Shared Supabase Isolation ([ADR 0003](docs/adr/0003-shared-supabase-isolated-margin-schema.md))**: Co-hosted inside `hankkeut`'s Supabase project under the dedicated PostgreSQL schema **`margin`** (`db: { schema: "margin" }`). Never create or modify tables in `public`.

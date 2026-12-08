@@ -111,7 +111,7 @@ export function MagicIngestBox({
           if (error) setError(null);
         }}
         placeholder="링크(https://...)나 읽을 글을 붙여넣어 주세요"
-        className="w-full resize-none bg-transparent text-sm leading-relaxed text-foreground placeholder:text-muted/60 focus:outline-none"
+        className="w-full resize-none bg-transparent text-base leading-relaxed text-foreground placeholder:text-muted/60 focus:outline-none sm:text-sm"
       />
 
       {notice && <p className="mt-1 text-xs text-good">{notice}</p>}
@@ -125,7 +125,7 @@ export function MagicIngestBox({
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="제목 직접 지정 (선택)"
-              className="min-h-8.5 rounded-lg border border-border bg-background px-2.5 text-xs text-foreground focus:outline-none"
+              className="min-h-9 rounded-lg border border-border bg-background px-2.5 text-base text-foreground focus:outline-none sm:min-h-8.5 sm:text-xs"
             />
             <div className="grid grid-cols-4 gap-1 rounded-lg bg-background p-0.5">
               {(["auto", "ko", "en", "ja"] as const).map((l) => (
@@ -150,7 +150,7 @@ export function MagicIngestBox({
             value={sourceLabel}
             onChange={(e) => setSourceLabel(e.target.value)}
             placeholder="출처 메모 (선택 · 예: 2026 수능 독서, Paul Graham)"
-            className="min-h-8.5 w-full rounded-lg border border-border bg-background px-2.5 text-xs text-foreground focus:outline-none"
+            className="min-h-9 w-full rounded-lg border border-border bg-background px-2.5 text-base text-foreground focus:outline-none sm:min-h-8.5 sm:text-xs"
           />
 
           <textarea
@@ -158,7 +158,7 @@ export function MagicIngestBox({
             value={examCommentary}
             onChange={(e) => setExamCommentary(e.target.value)}
             placeholder="기출 공식 해설 요지 (선택 · 입력 시 이 기준으로 채점)"
-            className="w-full resize-none rounded-lg border border-border bg-background p-2.5 text-xs leading-relaxed text-foreground focus:outline-none"
+            className="w-full resize-none rounded-lg border border-border bg-background p-2.5 text-base leading-relaxed text-foreground focus:outline-none sm:text-xs"
           />
         </div>
       )}

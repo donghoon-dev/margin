@@ -2,7 +2,11 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { GeminiProvider } from "./gemini";
 import { getAIProvider } from "./index";
 import { MockProvider } from "./mock";
-import { parseGradingResult, parseOcrExtraction } from "./output";
+import {
+  parseGradingResult,
+  parseGradingWithReference,
+  parseOcrExtraction,
+} from "./output";
 import { extractArticleFromHtml, validatePublicHttpUrl } from "@/lib/extract-url";
 
 describe("AI output parsers & MockProvider", () => {
@@ -31,6 +35,39 @@ describe("AI output parsers & MockProvider", () => {
     expect(parsed.comprehensionScore).toBe(80);
     expect(parsed.expressionScore).toBe(90);
     expect(parsed.rewrites).toHaveLength(1);
+  });
+
+  it("parses combined single-call reference + grading JSON", () => {
+    const raw = JSON.stringify({
+      referencePoints: {
+        centralThesis: "능동적 쓰기가 독서를 사고력으로 바꾼다.",
+        keyPoints: ["유창성 착각 극복", "내 언어로 재구성"],
+        modelSummary: "눈으로만 읽지 않고 내 말로 적을 때 이해의 빈틈이 드러난다.",
+      },
+      rubricBreakdown: {
+        coreCoverage: 5,
+        accuracy: 5,
+        conciseness: 4,
+        grammar: 5,
+        naturalness: 5,
+      },
+      strengthsKo: ["중심 주장을 정확히 짚었어요."],
+      missedPointsKo: [],
+      rewrites: [
+        {
+          original: "쓰기가 중요하다.",
+          improved: "읽은 내용을 내 말로 적어 보아야 독서가 진짜 사고력이 된다.",
+          reasonKo: "인과 관계를 분명히 드러냈어요.",
+        },
+      ],
+      coachingKo: "핵심 논지를 아주 간결하게 정리해 주셨어요.",
+    });
+
+    const combined = parseGradingWithReference(raw);
+    expect(combined.referencePoints.origin).toBe("ai");
+    expect(combined.referencePoints.keyPoints).toHaveLength(2);
+    expect(combined.grading.comprehensionScore).toBe(93);
+    expect(combined.grading.expressionScore).toBe(100);
   });
 
   it("extracts OCR text and falls back to automatic language detection", () => {
@@ -80,9 +117,6 @@ describe("GeminiProvider resilience", () => {
         new Response(JSON.stringify({ error: { message: "overloaded" } }), { status: 503 }),
       )
       .mockResolvedValueOnce(
-        new Response(JSON.stringify({ error: { message: "still overloaded" } }), { status: 503 }),
-      )
-      .mockResolvedValueOnce(
         new Response(
           JSON.stringify({
             candidates: [
@@ -113,7 +147,60 @@ describe("GeminiProvider resilience", () => {
 
     expect(res.meaningKo).toBe("여백 메모");
     expect(gemini.name).toBe("gemini:model-b");
-    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("executes gradeOutputWithReference in a single HTTP request", async () => {
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          candidates: [
+            {
+              content: {
+                parts: [
+                  {
+                    text: JSON.stringify({
+                      referencePoints: {
+                        centralThesis: "습관의 자동화가 고차원적 사고를 해방한다.",
+                        keyPoints: ["신경계의 자동화", "예외 없는 반복"],
+                        modelSummary: "일상을 습관에 맡겨야 정신 에너지를 본질적 일에 쓸 수 있다.",
+                      },
+                      rubricBreakdown: {
+                        coreCoverage: 5,
+                        accuracy: 5,
+                        conciseness: 5,
+                        grammar: 5,
+                        naturalness: 5,
+                      },
+                      strengthsKo: ["원문 핵심을 한국어로 명료하게 옮겼어요."],
+                      missedPointsKo: [],
+                      rewrites: [],
+                      coachingKo: "번역투 없이 깔끔한 한 줄 요약이에요.",
+                    }),
+                  },
+                ],
+              },
+            },
+          ],
+        }),
+        { status: 200 },
+      ),
+    );
+
+    const gemini = new GeminiProvider("fake-key", ["model-fast"]);
+    const res = await gemini.gradeOutputWithReference({
+      articleTitle: "Habit",
+      articleLanguage: "en",
+      paragraphs: ["Make our nervous system our ally instead of our enemy."],
+      annotations: [],
+      outputType: "thesis",
+      outputLanguage: "ko",
+      content: "일상을 습관으로 자동화해야 중요한 사고에 집중할 수 있다.",
+    });
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(res.referencePoints.centralThesis).toContain("습관");
+    expect(res.grading.comprehensionScore).toBe(100);
   });
 });
 

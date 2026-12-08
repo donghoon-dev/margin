@@ -49,7 +49,7 @@ export async function getDashboardSnapshot(): Promise<DashboardSnapshot> {
       .select("*, annotations(count)")
       .is("archived_at", null)
       .order("created_at", { ascending: false })
-      .limit(20),
+      .limit(60),
     supabase
       .from("outputs")
       .select("*, feedbacks(*)")

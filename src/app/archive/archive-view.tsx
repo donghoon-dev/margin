@@ -91,7 +91,7 @@ export function ArchiveView({
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="제목, 본문, 여백 메모 검색"
-            className="w-full border-b border-border bg-transparent pb-2 text-sm text-foreground placeholder:text-muted/60 focus:border-foreground focus:outline-none"
+            className="w-full border-b border-border bg-transparent pb-2 text-base text-foreground placeholder:text-muted/60 focus:border-foreground focus:outline-none sm:text-sm"
           />
         )}
 

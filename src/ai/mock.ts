@@ -1,10 +1,12 @@
 import { computeAxisScores, type GradingResult, type ReferencePoints } from "@/domain/schemas";
 import { detectLanguage } from "@/domain/text";
 import type {
+  CombinedGradingOutput,
   ExplainVocabInput,
   ExtractOcrInput,
   ExtractReferenceInput,
   GradeOutputInput,
+  GradeWithReferenceInput,
   MarginAIProvider,
   OcrExtraction,
   VocabExplanation,
@@ -90,6 +92,19 @@ export class MockProvider implements MarginAIProvider {
       coachingKo:
         "오프라인 Mock 채점 결과예요. 실제 환경에서는 Gemini가 원문 루브릭과 대조해 세밀하게 교정해 드려요.",
     };
+  }
+
+  async gradeOutputWithReference(input: GradeWithReferenceInput): Promise<CombinedGradingOutput> {
+    const referencePoints = await this.extractReferencePoints({
+      title: input.articleTitle,
+      language: input.articleLanguage,
+      paragraphs: input.paragraphs,
+    });
+    const grading = await this.gradeOutput({
+      ...input,
+      referencePoints,
+    });
+    return { referencePoints, grading };
   }
 
   async explainVocabulary({ term }: ExplainVocabInput): Promise<VocabExplanation> {

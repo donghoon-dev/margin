@@ -1,4 +1,4 @@
-import type { Language, SourceType } from "./schemas";
+import type { Language, ReferencePoints, SourceType } from "./schemas";
 import { estimateReadingMinutes, splitParagraphs } from "./text";
 
 export interface CuratedReadingItem {
@@ -11,6 +11,7 @@ export interface CuratedReadingItem {
   tags: string[];
   rawText: string;
   examCommentary?: string;
+  referencePoints: ReferencePoints;
 }
 
 export const CURATED_READINGS: CuratedReadingItem[] = [
@@ -27,6 +28,18 @@ export const CURATED_READINGS: CuratedReadingItem[] = [
       "그러나 책을 덮고 방금 읽은 글의 핵심 주장을 단 한 문장으로 적어 보려 하면 손이 멈칫한다. 저자가 어떤 전제 위에서 결론을 이끌어 냈는지, 중간에 비약은 없었는지는 직접 내 언어로 다시 조립해 볼 때 비로소 드러난다.",
       "결국 독서를 진짜 실력으로 바꾸는 마지막 한 걸음은 여백에 질문을 남기고 내 말로 요약해 보는 짧은 출력에 있다. 매일 한 줄이라도 자신의 문장으로 옮겨 적는 사람은 읽은 글을 흘려보내지 않고 생각의 근육으로 남긴다.",
     ].join("\n\n"),
+    referencePoints: {
+      centralThesis:
+        "눈으로만 읽을 때 생기는 유창성 착각을 넘어 독서를 진짜 실력으로 바꾸려면, 여백에 질문을 남기고 자신의 언어로 요약하는 짧은 출력이 필요하다.",
+      keyPoints: [
+        "매끄러운 글을 눈으로 읽을 때는 이미 이해했다고 착각하는 '유창성 착각'에 빠지기 쉽다.",
+        "핵심 주장을 직접 내 언어로 다시 조립해 보아야 저자의 전제와 논리적 빈틈이 비로소 드러난다.",
+        "매일 한 줄이라도 내 문장으로 옮겨 적는 능동적 출력이 읽은 내용을 생각의 근육으로 남긴다.",
+      ],
+      modelSummary:
+        "매끄러운 글을 눈으로만 읽으면 내용을 다 이해했다고 느끼는 유창성 착각에 빠지기 쉽다. 저자의 전제와 논리 구조를 정확히 파악하려면 책을 덮고 직접 자신의 언어로 핵심을 다시 조립해 보아야 한다. 결국 여백에 질문을 남기고 한 줄이라도 요약해 보는 짧은 출력이 독서를 진짜 사고력으로 바꾼다.",
+      origin: "ai",
+    },
   },
   {
     id: "ko-exam-contract-default",
@@ -47,6 +60,18 @@ export const CURATED_READINGS: CuratedReadingItem[] = [
       "전통적 관점은 다수 당사자가 합의했을 내용을 기본 규칙으로 삼아 협상 비용을 줄여야 한다고 본다.",
       "징벌적 기본 규칙 관점은 정보 비대칭 상황에서 의도적으로 불리한 기본값을 두어 정보 우위자의 정보 공개를 이끌어 낸다.",
     ].join("\n\n"),
+    referencePoints: {
+      centralThesis:
+        "거래 비용 때문에 발생하는 불완전 계약의 빈틈을 메우는 기본 규칙은, 다수가 원할 조건으로 협상 비용을 줄이거나(전통적 입장) 일부러 불리한 조건을 두어 정보 우위자의 정보 공개를 유도하는 기능(징벌적 기본 규칙)을 한다.",
+      keyPoints: [
+        "거래 비용이 이익을 초과하기 때문에 현실의 당사자들은 모든 상황을 명시하지 못하는 불완전 계약을 맺는다.",
+        "전통적 입장은 다수가 합의했을 조건을 기본 규칙(임의 규정)으로 두어야 사회적 협상 비용이 최소화된다고 본다.",
+        "징벌적 기본 규칙 입장은 정보 비대칭 상황에서 일부러 불리한 기본값을 설정해 정보 우위자가 협상 중 정보를 자발적으로 공개하도록 유도한다.",
+      ],
+      modelSummary:
+        "현실의 계약은 거래 비용 때문에 모든 우발적 상황을 담지 못하는 불완전 계약이 되며, 그 빈틈은 법의 기본 규칙(임의 규정)이 메운다. 전통적 입장은 다수 당사자가 원했을 조건을 기본 규칙으로 삼아 협상 비용을 줄여야 한다고 본 반면, 정보 비대칭에 주목하는 입장은 불리한 징벌적 기본 규칙을 통해 정보 우위자의 자발적 정보 공개를 이끌어 내는 것이 더 효율적일 수 있다고 본다.",
+      origin: "exam",
+    },
   },
   {
     id: "en-cross-language-summary",
@@ -61,6 +86,18 @@ export const CURATED_READINGS: CuratedReadingItem[] = [
       "Switching the output language removes that crutch completely. To explain an English argument in Korean or Japanese, you must strip away surface rhetoric, isolate the core logical claim, and rebuild it from scratch.",
       "Separating comprehension from expression also clarifies what to practice next: whether you missed a premise in the original text or simply lacked a natural idiom in your target language.",
     ].join("\n\n"),
+    referencePoints: {
+      centralThesis:
+        "읽은 글과 다른 언어(모국어 등)로 요약하면 원문 표현을 그대로 베끼는 습관이 차단되어 핵심 논리만 추출해 내 말로 재구성하게 되므로 사고력과 독해력이 정교해진다.",
+      keyPoints: [
+        "읽은 언어로 그대로 요약하면 원문 어휘와 수사를 빌려 쓰기 쉬워 얕은 이해가 가려진다.",
+        "출력 언어를 바꾸면 표면적 수사를 걷어내고 핵심 주장만 뽑아 처음부터 다시 조립해야 한다.",
+        "내용 이해와 언어 표현을 분리해 점검하면 원문 전제를 놓친 것인지 표현이 부족한 것인지 명확히 알 수 있다.",
+      ],
+      modelSummary:
+        "같은 언어로 글을 요약하면 저자의 표현을 그대로 빌려 쓰면서 이해가 얕아도 알아채기 어렵다. 반면 다른 언어로 옮겨 요약하면 원문 수사에 기댈 수 없어 핵심 논리만 발라내 처음부터 다시 구성해야 한다. 또한 내용 이해와 문장 표현을 분리해 살피면 독해의 빈틈과 표현력의 과제를 정확히 구분할 수 있다.",
+      origin: "ai",
+    },
   },
   {
     id: "en-james-habit",
@@ -75,6 +112,18 @@ export const CURATED_READINGS: CuratedReadingItem[] = [
       "There is no more miserable human being than one in whom nothing is habitual but indecision, and for whom the time of sitting down to every day's work is open to fresh deliberation. Half his waking hours are wasted in deciding or regretting matters which ought to have been settled once and for all.",
       "Never suffer an exception to occur until a new habit is securely rooted in your life. Continuity of training is the great means of making the nervous system act infallibly right.",
     ].join("\n\n"),
+    referencePoints: {
+      centralThesis:
+        "일상의 반복적인 행동을 예외 없는 훈련으로 자동화된 습관에 맡겨야 망설임에 에너지를 낭비하지 않고 정신의 고차원적 능력을 본래의 중요한 일에 쓸 수 있다.",
+      keyPoints: [
+        "교육의 핵심은 일상의 세세한 일을 자동화된 습관에 맡겨 신경계를 우리의 아군으로 만들고 고차원적 정신 능력을 해방하는 데 있다.",
+        "매일의 일과를 매번 새로 고민하며 망설임만 습관이 된 사람은 깨어 있는 시간의 절반을 결정과 후회로 낭비한다.",
+        "새 습관이 단단히 뿌리내릴 때까지 단 한 번의 예외도 허용하지 않는 훈련의 연속성이 핵심이다.",
+      ],
+      modelSummary:
+        "일상의 세부 행동을 자동화된 습관에 맡길수록 우리의 신경계는 든든한 아군이 되고 고차원적 정신 능력은 본연의 창의적 작업에 집중할 수 있다. 반대로 매일 해야 할 일을 매번 새로 고민하는 사람은 시간과 에너지를 결정과 후회에 허비하게 된다. 따라서 새 습관이 완전히 자리 잡을 때까지 예외를 두지 않고 꾸준히 반복하는 연속성이 무엇보다 중요하다.",
+      origin: "ai",
+    },
   },
   {
     id: "ja-margin-reading",
@@ -89,6 +138,18 @@ export const CURATED_READINGS: CuratedReadingItem[] = [
       "そこで有効なのが、ページの余白に疑問や反論を書き留め、読み終えた直後に一文で要旨をまとめる習慣である。自分の言葉に変換しようとした瞬間、理解が曖昧だった箇所がはっきりと浮かび上がる。",
       "短い出力と即時の振り返りを毎日積み重ねることで、単なる語彙の暗記を超えた「考え抜く力」と「表現する力」が同時に鍛えられていく。",
     ].join("\n\n"),
+    referencePoints: {
+      centralThesis:
+        "묵묵히 읽기만 하면 이해했다는 착각에 그치기 쉬우므로, 여백에 의문과 반론을 적고 직후에 한 문장으로 요지를 정리하는 짧은 출력 습관을 통해 사고력과 표현력을 함께 길러야 한다.",
+      keyPoints: [
+        "저자의 논리 전개가 자연스러울수록 독자는 눈으로만 읽고도 깊이 이해했다고 착각하기 쉽다.",
+        "여백에 의문·반론을 적고 읽은 직후 한 문장으로 요약해 보면 이해가 모호했던 지점이 선명히 드러난다.",
+        "짧은 출력과 즉각적인 되돌아보기를 매일 쌓으면 단순 암기를 넘어 깊이 생각하는 힘과 표현력이 동시에 단련된다.",
+      ],
+      modelSummary:
+        "글의 논리가 매끄러울수록 눈으로만 읽어서는 지식이 머릿속을 스쳐 지나가고 이해했다는 착각에 빠지기 쉽다. 이를 막으려면 여백에 의문이나 반론을 남기고 읽은 직후 한 문장으로 요지를 내 말로 옮겨 적어야 이해의 빈틈이 드러난다. 이러한 짧은 출력과 즉각적 점검을 매일 반복할 때 사고력과 표현력이 함께 자란다.",
+      origin: "ai",
+    },
   },
   {
     id: "ja-soseki-individual",
@@ -103,6 +164,18 @@ export const CURATED_READINGS: CuratedReadingItem[] = [
       "もちろん自己本位とは、勝手気ままに振る舞う利己主義のことではない。自分の個性を尊重するならば、同時に他人の個性や立場も同じ重みをもって尊重しなければならないという義務が必ず伴う。",
       "借り物の基準で良し悪しを語るのではなく、自分の頭で味わい、自分の言葉で理由を説明できるようになったとき、学問や読書は初めてその人自身の血肉となるのである。",
     ].join("\n\n"),
+    referencePoints: {
+      centralThesis:
+        "남에게 빌린 기준이 아니라 스스로 납득한 근거로 판단하고 내 말로 이유를 설명하되 타인의 개성도 같은 무게로 존중하는 '자기본위'에 설 때 비로소 독서와 학문이 자신의 피와 살이 된다.",
+      keyPoints: [
+        "스스로 납득할 만한 내면의 판단 근거('자기본위')가 없으면 아무리 많은 책을 읽어도 불안에서 벗어나지 못한다.",
+        "자기본위는 제멋대로 구는 이기주의가 아니며, 내 개성을 존중하는 만큼 타인의 개성과 입장도 존중해야 하는 의무가 따른다.",
+        "빌려 온 기준이 아니라 자신의 머리로 음미하고 자신의 언어로 이유를 설명할 수 있을 때 비로소 학문과 독서가 내 것이 된다.",
+      ],
+      modelSummary:
+        "나쓰메 소세키가 말하는 '자기본위'란 타인의 평가에 흔들리지 않고 스스로 납득할 수 있는 판단 근거를 자기 안에 세우는 태도다. 이는 제멋대로 구는 이기주의와는 다르며, 자신의 개성을 존중하는 만큼 타인의 개성과 입장도 똑같이 존중해야 한다는 의무를 동반한다. 빌려 온 잣대 대신 내 머리로 음미하고 내 말로 이유를 설명할 수 있을 때 독서와 학문은 비로소 자신의 혈육이 된다.",
+      origin: "ai",
+    },
   },
 ];
 

@@ -6,7 +6,10 @@ import { MagicIngestBox } from "@/components/magic-ingest-box";
 import { LANGUAGE_LABELS_KO } from "@/domain/schemas";
 import { estimateReadingMinutes } from "@/domain/text";
 import { getDashboardSnapshot } from "@/server/data";
-import { SampleArticleButtons } from "./sample-article-button";
+import {
+  SampleArticleButtons,
+  type ExistingCuratedLookup,
+} from "./sample-article-button";
 
 export const metadata: Metadata = {
   title: "오늘",
@@ -24,6 +27,21 @@ async function TodayContent() {
   const snap = await getDashboardSnapshot();
   const mockMode = isMockAIEnabled();
   const ungradedArticle = snap.recentArticles.find((a) => a.outputCount === 0);
+
+  const existingByTitle: ExistingCuratedLookup = {};
+  for (const art of snap.recentArticles) {
+    const prev = existingByTitle[art.title];
+    const scoreText =
+      art.latestComprehensionScore !== null && art.latestExpressionScore !== null
+        ? `${art.latestComprehensionScore}·${art.latestExpressionScore}`
+        : null;
+    if (!prev || (!prev.scoreText && scoreText)) {
+      existingByTitle[art.title] = {
+        id: art.id,
+        scoreText,
+      };
+    }
+  }
 
   return (
     <div className="space-y-8 pt-2">
@@ -91,10 +109,8 @@ async function TodayContent() {
         </section>
       )}
 
-      {/* Calm 3-Row Curated Reading List */}
-      <SampleArticleButtons
-        existingTitles={snap.recentArticles.map((a) => a.title)}
-      />
+      {/* Calm 3-Row Curated Reading List (Always re-clickable) */}
+      <SampleArticleButtons existingByTitle={existingByTitle} />
     </div>
   );
 }

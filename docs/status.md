@@ -1,16 +1,22 @@
 # Project Status (`docs/status.md`)
 
-> Last updated: 2026-12-08
+> Last updated: 2026-12-09
 
 ## Current Summary
 
-- **Phase / Milestone**: **Phase 1.5 Ultra-Minimal Paper Edition (`v0.3.0`)** — Live end-to-end production flows verified in Chrome (sample/article creation, 1-tap AI vocab card, Gemini live rubric grading, SRS review, archive) and UI stripped down to a calm borderless paper & hairline aesthetic across `/today`, `/articles/[id]`, `/review`, and `/archive`.
+- **Phase / Milestone**: **Phase 1.6 Fast Single-Call Grading & Mobile Flow Polish (`v0.4.0`)** — Eliminated 2-call sequential Gemini grading bottleneck (pre-populated `referencePoints` on all 6 curated readings, `after()` background rubric pre-warming on custom articles, and single-call `gradeOutputWithReference` fallback), simplified writing strictly to Korean (`ko`), replaced modal `"채점 중…"` waiting with immediate inline paper progress, fixed curated reading re-open navigation/lock bugs, and set all mobile inputs to `16px` (`text-base`) to prevent iOS Safari auto-zoom.
 - **Service Name**: **`Margin`** (`margin`) — *"읽고, 적고, 내 것으로."*
 - **Production URL**: `https://margin-mu-pink.vercel.app`
 - **Repository**: `https://github.com/donghoon-dev/margin`
-- **Working Tree / Verification**: `typecheck`, `lint`, `test` (16/16), and `build` passing.
+- **Working Tree / Verification**: `typecheck`, `lint`, `test` (18/18), and `build` passing.
 
 ## Completed Recently
+
+- **Shipped `v0.4.0` Fast Single-Call Grading, Korean-Only Writing & Mobile Anti-Zoom ([ADR 0006](./adr/0006-korean-only-writing-and-single-call-grading.md))**:
+  - **Single-Call Critical-Path Grading (`src/domain/curated-readings.ts`, `src/ai/`, `src/server/actions.ts`)**: Embedded static `referencePoints` across all 6 curated readings (`0ms`), added Next.js `after()` background `reference_points` pre-warming on custom article creation, added `gradeOutputWithReference` single-request fallback, trimmed output JSON verbosity (`rewrites` max 1, `coachingKo` ≤2 sentences), and switched `503` to immediate model fall-through (`12s` timeout).
+  - **Optimistic Inline Grading UX & Korean-Only Writing (`src/app/articles/[id]/reader-workspace.tsx`)**: Removed the `[한국어 | 영어 | 일본어]` writing language toggle so summaries/theses always compose in Korean (`ko`), and closed the bottom writing sheet immediately on submit to show the user's pinned sentence with live inline status steps directly below the article.
+  - **Always-Clickable Curated Shelf & Mobile Anti-Zoom (`src/app/today/`, `src/components/magic-ingest-box.tsx`, `src/app/review/`, `src/app/archive/`)**: Converted already-opened curated readings into direct `<Link>` rows to the existing article (preventing duplicate inserts and Next.js Router Cache `loadingId` lockups) and raised mobile font sizes on every `<input>`/`<textarea>` to `16px` (`text-base sm:text-sm`) so iOS Safari never auto-zooms on focus.
+- **Shipped `v0.3.0` Ultra-Minimal Paper Edition**: Flattened `/today`, `/articles/[id]`, `/review`, and `/archive` to a borderless warm-paper & hairline layout and verified all live production flows in Chrome.
 
 - **Shipped `v0.2.0` Minimal Editorial UX & Quick-Win Backlog**:
   - **Zero-Form Magic Ingest (`src/components/magic-ingest-box.tsx`, `magicIngestAction`)**: Collapsed 4 tabs and 7 form inputs into one input box + photo scan button (`isLikelyUrl` auto-extracts URLs; pasted prose auto-detects language & title; advanced fields tucked into optional drawer), embedded directly on `/today` and wired to PWA `share_target` (`/ingest?url=&text=&title=`).

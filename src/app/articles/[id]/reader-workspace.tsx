@@ -16,7 +16,6 @@ import {
   type Annotation,
   type AnnotationKind,
   type Article,
-  type Language,
   type OutputType,
   type OutputWithFeedback,
   type SrsCard,
@@ -43,8 +42,14 @@ const HIGHLIGHT_CLASSES: Record<AnnotationKind, string> = {
 
 const DRAFT_CHANGE_EVENT = "margin:draft-change";
 
-function getDraftStorageKey(articleId: string, outputType: OutputType, lang: Language): string {
-  return `margin:draft:v1:${articleId}:${outputType}:${lang}`;
+const GRADING_STEPS_KO = [
+  "원문의 핵심 논지와 대조하고 있어요…",
+  "내용 이해와 문장 표현을 채점하고 있어요…",
+  "더 명료한 한국어 다듬기 문장을 고르고 있어요…",
+] as const;
+
+function getDraftStorageKey(articleId: string, outputType: OutputType): string {
+  return `margin:draft:v1:${articleId}:${outputType}:ko`;
 }
 
 function subscribeDraftStore(onStoreChange: () => void): () => void {
@@ -118,14 +123,23 @@ export function ReaderWorkspace({
     meaning: string;
   } | null>(null);
 
-  // Focused writing sheet & draft auto-save
+  // Focused Korean-only writing sheet, draft auto-save, and immediate inline grading progress
   const [sheetOpen, setSheetOpen] = useState(false);
   const [outputType, setOutputType] = useState<OutputType>("thesis");
-  const [outputLanguage, setOutputLanguage] = useState<Language>(initialArticle.language);
   const [grading, setGrading] = useState(false);
   const [gradeError, setGradeError] = useState<string | null>(null);
+  const [pendingSubmission, setPendingSubmission] = useState<{
+    outputType: OutputType;
+    content: string;
+  } | null>(null);
+  const [failedSubmission, setFailedSubmission] = useState<{
+    outputType: OutputType;
+    content: string;
+    error: string;
+  } | null>(null);
+  const [gradingStepIdx, setGradingStepIdx] = useState(0);
 
-  const draftKey = getDraftStorageKey(article.id, outputType, outputLanguage);
+  const draftKey = getDraftStorageKey(article.id, outputType);
   const outputContent = useSyncExternalStore(
     subscribeDraftStore,
     () => readDraftFromStorage(draftKey),
@@ -180,6 +194,14 @@ export function ReaderWorkspace({
     return () => clearTimeout(t);
   }, [cardToast]);
 
+  useEffect(() => {
+    if (!grading) return;
+    const interval = setInterval(() => {
+      setGradingStepIdx((prev) => Math.min(prev + 1, GRADING_STEPS_KO.length - 1));
+    }, 2200);
+    return () => clearInterval(interval);
+  }, [grading]);
+
   function updateDraftContent(next: string, targetKey = draftKey) {
     try {
       if (next.length > 0) {
@@ -193,9 +215,9 @@ export function ReaderWorkspace({
     }
   }
 
-  function clearSavedDraft(type: OutputType, lang: Language) {
+  function clearSavedDraft(type: OutputType) {
     try {
-      window.localStorage.removeItem(getDraftStorageKey(article.id, type, lang));
+      window.localStorage.removeItem(getDraftStorageKey(article.id, type));
       window.dispatchEvent(new Event(DRAFT_CHANGE_EVENT));
     } catch {
       // Ignore
@@ -304,33 +326,55 @@ export function ReaderWorkspace({
     setEditingParaIdx(null);
   }
 
-  async function handleGradeSubmit(e: React.FormEvent) {
-    e.preventDefault();
+  async function runGrading(submittedType: OutputType, submittedContent: string) {
     setGrading(true);
+    setGradingStepIdx(0);
     setGradeError(null);
-    const submittedType = outputType;
-    const submittedLang = outputLanguage;
+    setFailedSubmission(null);
+    setPendingSubmission({
+      outputType: submittedType,
+      content: submittedContent,
+    });
+    setSheetOpen(false);
+
+    setTimeout(() => {
+      feedbackRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }, 60);
 
     const res = await submitOutputAndGradeAction({
       articleId: article.id,
       outputType: submittedType,
-      outputLanguage: submittedLang,
-      content: outputContent,
+      outputLanguage: "ko",
+      content: submittedContent,
     });
+
     setGrading(false);
+    setPendingSubmission(null);
+
     if (!res.ok) {
-      setGradeError(res.error);
+      setFailedSubmission({
+        outputType: submittedType,
+        content: submittedContent,
+        error: res.error,
+      });
       return;
     }
 
-    setOutputs((prev) => [res.data, ...prev]);
-    clearSavedDraft(submittedType, submittedLang);
-    setSheetOpen(false);
+    setOutputs((prev) => [res.data.output, ...prev]);
+    setArticle((prev) => ({ ...prev, referencePoints: res.data.referencePoints }));
+    clearSavedDraft(submittedType);
     setShowRubricDetails(false);
     router.refresh();
-    setTimeout(() => {
-      feedbackRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-    }, 80);
+  }
+
+  async function handleGradeSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    const trimmed = outputContent.trim();
+    if (trimmed.length < 5) {
+      setGradeError("최소 한 문장 이상 핵심 주장이나 요약을 적어 주세요.");
+      return;
+    }
+    await runGrading(outputType, trimmed);
   }
 
   async function handleDeleteArticle() {
@@ -518,7 +562,7 @@ export function ReaderWorkspace({
                     rows={4}
                     value={editingParaText}
                     onChange={(e) => setEditingParaText(e.target.value)}
-                    className="w-full resize-none bg-transparent font-serif text-sm leading-relaxed text-foreground focus:outline-none"
+                    className="w-full resize-none bg-transparent font-serif text-base leading-relaxed text-foreground focus:outline-none sm:text-sm"
                   />
                   <div className="flex justify-end gap-2 text-xs">
                     <button
@@ -570,7 +614,7 @@ export function ReaderWorkspace({
                 </p>
               )}
 
-              {/* Minimal Margin Note Composer */}
+              {/* Minimal Margin Note Composer (16px on mobile to prevent iOS auto-zoom) */}
               {composingNoteHere && (
                 <div className="space-y-2.5 rounded-xl border border-border bg-surface p-3.5 text-xs">
                   <div className="flex items-center justify-between gap-2">
@@ -605,7 +649,7 @@ export function ReaderWorkspace({
                       setNoteComposer({ ...composingNoteHere, note: e.target.value })
                     }
                     placeholder="떠오른 생각이나 의문, 반론을 적어 보세요"
-                    className="w-full resize-none bg-transparent text-xs leading-relaxed text-foreground focus:outline-none"
+                    className="w-full resize-none bg-transparent text-base leading-relaxed text-foreground focus:outline-none sm:text-xs"
                   />
 
                   <div className="flex justify-end gap-2 border-t border-border/60 pt-2">
@@ -692,169 +736,225 @@ export function ReaderWorkspace({
         </section>
       )}
 
-      {/* Flattened, Zero-Nesting Editorial Feedback Section */}
-      {latestOutput && (
+      {/* Immediate Inline Grading Progress / Error / Completed Feedback Section */}
+      {(pendingSubmission || failedSubmission || latestOutput) && (
         <section
           ref={feedbackRef}
           className="space-y-5 border-t border-border pt-7"
         >
-          {/* Single Score & Action Header */}
-          <div className="flex flex-wrap items-baseline justify-between gap-3">
-            <div className="flex items-baseline gap-4">
-              {fb && (
-                <>
-                  <div className="flex items-baseline gap-1.5">
-                    <span className="text-xs text-muted">이해</span>
-                    <span className="font-serif text-2xl font-bold text-foreground">
-                      {fb.comprehensionScore}
-                    </span>
-                  </div>
-                  <div className="flex items-baseline gap-1.5">
-                    <span className="text-xs text-muted">표현</span>
-                    <span className="font-serif text-2xl font-bold text-foreground">
-                      {fb.expressionScore}
-                    </span>
-                  </div>
-                </>
-              )}
-              <span className="text-xs text-muted">
-                {OUTPUT_TYPE_LABELS_KO[latestOutput.outputType]} ·{" "}
-                {LANGUAGE_LABELS_KO[latestOutput.outputLanguage]}
-              </span>
-            </div>
+          {pendingSubmission ? (
+            <div role="status" aria-live="polite" className="space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2 text-xs font-medium text-accent">
+                  <span className="inline-block h-2 w-2 animate-pulse rounded-full bg-accent" />
+                  <span>{GRADING_STEPS_KO[gradingStepIdx]}</span>
+                </div>
+                <span className="text-xs text-muted">
+                  {OUTPUT_TYPE_LABELS_KO[pendingSubmission.outputType]}
+                </span>
+              </div>
 
-            <div className="flex items-center gap-3 text-xs">
-              <button
-                type="button"
-                onClick={() => {
-                  const retryKey = getDraftStorageKey(
-                    article.id,
-                    latestOutput.outputType,
-                    latestOutput.outputLanguage,
-                  );
-                  setOutputType(latestOutput.outputType);
-                  setOutputLanguage(latestOutput.outputLanguage);
-                  updateDraftContent(latestOutput.content, retryKey);
-                  setSheetOpen(true);
-                }}
-                className="font-semibold text-accent hover:underline underline-offset-4"
-              >
-                다듬어 다시 쓰기
-              </button>
-              {latestOutput.outputType === "thesis" && (
+              <div className="space-y-2 border-l-2 border-accent/45 pl-4">
+                <p className="text-sm leading-relaxed text-foreground">
+                  {pendingSubmission.content}
+                </p>
+              </div>
+
+              <div className="space-y-2 pt-1">
+                <div className="h-3 w-3/4 animate-pulse rounded bg-border/70" />
+                <div className="h-3 w-1/2 animate-pulse rounded bg-border/50" />
+              </div>
+            </div>
+          ) : failedSubmission ? (
+            <div className="space-y-4">
+              <div className="space-y-2 border-l-2 border-bad/50 pl-4">
+                <p className="text-sm leading-relaxed text-foreground">
+                  {failedSubmission.content}
+                </p>
+                <p className="text-xs text-bad">{failedSubmission.error}</p>
+              </div>
+
+              <div className="flex items-center gap-4 text-xs">
+                <button
+                  type="button"
+                  onClick={() =>
+                    runGrading(failedSubmission.outputType, failedSubmission.content)
+                  }
+                  className="font-semibold text-accent underline underline-offset-4"
+                >
+                  다시 채점하기
+                </button>
                 <button
                   type="button"
                   onClick={() => {
-                    setOutputType("summary");
+                    setOutputType(failedSubmission.outputType);
+                    setFailedSubmission(null);
                     setSheetOpen(true);
                   }}
                   className="text-muted hover:text-foreground"
                 >
-                  전체 요약 쓰기
+                  문장 수정하기
                 </button>
-              )}
-            </div>
-          </div>
-
-          {/* Unified User Sentence + Single Natural Polish (Zero duplicate strikethrough) */}
-          <div className="space-y-2 border-l-2 border-foreground/25 pl-4">
-            <p className="text-sm leading-relaxed text-foreground">
-              {latestOutput.content}
-            </p>
-            {showRewriteLine && topRewrite && (
-              <div className="space-y-0.5 pt-1 text-xs">
-                <p className="font-medium text-good">→ {topRewrite.improved}</p>
-                <p className="text-muted">{topRewrite.reasonKo}</p>
               </div>
-            )}
-          </div>
-
-          {/* Clean Prose Coaching */}
-          {fb && (
+            </div>
+          ) : latestOutput ? (
             <>
-              <p className="text-sm leading-relaxed text-muted">{fb.coachingKo}</p>
-
-              {/* Quiet Text Toggle for Rubric & Reference Summary */}
-              <div>
-                <button
-                  type="button"
-                  onClick={() => setShowRubricDetails((v) => !v)}
-                  className="text-xs font-medium text-muted underline underline-offset-4 hover:text-foreground"
-                >
-                  {showRubricDetails
-                    ? "세부 분석 접기"
-                    : "세부 항목 · 놓친 포인트 · 기준 요약 보기"}
-                </button>
-
-                {showRubricDetails && (
-                  <div className="mt-4 space-y-3 border-t border-border/60 pt-4 text-xs leading-relaxed text-muted">
-                    <p>
-                      핵심 반영 {fb.rubricBreakdown.coreCoverage}/5 · 정확성{" "}
-                      {fb.rubricBreakdown.accuracy}/5 · 간결성{" "}
-                      {fb.rubricBreakdown.conciseness}/5 · 문법{" "}
-                      {fb.rubricBreakdown.grammar}/5 · 자연스러움{" "}
-                      {fb.rubricBreakdown.naturalness}/5
-                    </p>
-
-                    {fb.missedPointsKo.length > 0 && (
-                      <div>
-                        <p className="font-semibold text-foreground">보완할 포인트</p>
-                        <ul className="mt-1 list-disc space-y-1 pl-4">
-                          {fb.missedPointsKo.map((m, i) => (
-                            <li key={i}>{m}</li>
-                          ))}
-                        </ul>
+              {/* Single Score & Action Header */}
+              <div className="flex flex-wrap items-baseline justify-between gap-3">
+                <div className="flex items-baseline gap-4">
+                  {fb && (
+                    <>
+                      <div className="flex items-baseline gap-1.5">
+                        <span className="text-xs text-muted">이해</span>
+                        <span className="font-serif text-2xl font-bold text-foreground">
+                          {fb.comprehensionScore}
+                        </span>
                       </div>
-                    )}
-
-                    {fb.strengthsKo.length > 0 && (
-                      <div>
-                        <p className="font-semibold text-foreground">잘 짚은 점</p>
-                        <ul className="mt-1 list-disc space-y-1 pl-4">
-                          {fb.strengthsKo.map((s, i) => (
-                            <li key={i}>{s}</li>
-                          ))}
-                        </ul>
+                      <div className="flex items-baseline gap-1.5">
+                        <span className="text-xs text-muted">표현</span>
+                        <span className="font-serif text-2xl font-bold text-foreground">
+                          {fb.expressionScore}
+                        </span>
                       </div>
-                    )}
+                    </>
+                  )}
+                  <span className="text-xs text-muted">
+                    {OUTPUT_TYPE_LABELS_KO[latestOutput.outputType]}
+                  </span>
+                </div>
 
-                    {article.referencePoints && (
-                      <div className="space-y-1.5 border-t border-border/60 pt-3">
-                        <p>
-                          <strong className="text-foreground">중심 주장: </strong>
-                          {article.referencePoints.centralThesis}
-                        </p>
-                        <p>
-                          <strong className="text-foreground">기준 요약: </strong>
-                          {article.referencePoints.modelSummary}
-                        </p>
-                      </div>
-                    )}
+                <div className="flex items-center gap-3 text-xs">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const retryKey = getDraftStorageKey(
+                        article.id,
+                        latestOutput.outputType,
+                      );
+                      setOutputType(latestOutput.outputType);
+                      updateDraftContent(latestOutput.content, retryKey);
+                      setSheetOpen(true);
+                    }}
+                    className="font-semibold text-accent hover:underline underline-offset-4"
+                  >
+                    다듬어 다시 쓰기
+                  </button>
+                  {latestOutput.outputType === "thesis" && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setOutputType("summary");
+                        setSheetOpen(true);
+                      }}
+                      className="text-muted hover:text-foreground"
+                    >
+                      전체 요약 쓰기
+                    </button>
+                  )}
+                </div>
+              </div>
 
-                    {outputs.length > 1 && (
-                      <div className="space-y-2 border-t border-border/60 pt-3">
-                        <p className="font-semibold text-foreground">
-                          이전 제출 ({outputs.length - 1}회)
-                        </p>
-                        {outputs.slice(1).map((prevOut) => (
-                          <p key={prevOut.id}>
-                            <span className="text-foreground">
-                              [{OUTPUT_TYPE_LABELS_KO[prevOut.outputType]}
-                              {prevOut.feedback
-                                ? ` ${prevOut.feedback.comprehensionScore}/${prevOut.feedback.expressionScore}`
-                                : ""}
-                              ]
-                            </span>{" "}
-                            {prevOut.content}
-                          </p>
-                        ))}
-                      </div>
-                    )}
+              {/* Unified User Sentence + Single Natural Polish (Zero duplicate strikethrough) */}
+              <div className="space-y-2 border-l-2 border-foreground/25 pl-4">
+                <p className="text-sm leading-relaxed text-foreground">
+                  {latestOutput.content}
+                </p>
+                {showRewriteLine && topRewrite && (
+                  <div className="space-y-0.5 pt-1 text-xs">
+                    <p className="font-medium text-good">→ {topRewrite.improved}</p>
+                    <p className="text-muted">{topRewrite.reasonKo}</p>
                   </div>
                 )}
               </div>
+
+              {/* Clean Prose Coaching */}
+              {fb && (
+                <>
+                  <p className="text-sm leading-relaxed text-muted">{fb.coachingKo}</p>
+
+                  {/* Quiet Text Toggle for Rubric & Reference Summary */}
+                  <div>
+                    <button
+                      type="button"
+                      onClick={() => setShowRubricDetails((v) => !v)}
+                      className="text-xs font-medium text-muted underline underline-offset-4 hover:text-foreground"
+                    >
+                      {showRubricDetails
+                        ? "세부 분석 접기"
+                        : "세부 항목 · 놓친 포인트 · 기준 요약 보기"}
+                    </button>
+
+                    {showRubricDetails && (
+                      <div className="mt-4 space-y-3 border-t border-border/60 pt-4 text-xs leading-relaxed text-muted">
+                        <p>
+                          핵심 반영 {fb.rubricBreakdown.coreCoverage}/5 · 정확성{" "}
+                          {fb.rubricBreakdown.accuracy}/5 · 간결성{" "}
+                          {fb.rubricBreakdown.conciseness}/5 · 문법{" "}
+                          {fb.rubricBreakdown.grammar}/5 · 자연스러움{" "}
+                          {fb.rubricBreakdown.naturalness}/5
+                        </p>
+
+                        {fb.missedPointsKo.length > 0 && (
+                          <div>
+                            <p className="font-semibold text-foreground">보완할 포인트</p>
+                            <ul className="mt-1 list-disc space-y-1 pl-4">
+                              {fb.missedPointsKo.map((m, i) => (
+                                <li key={i}>{m}</li>
+                              ))}
+                            </ul>
+                          </div>
+                        )}
+
+                        {fb.strengthsKo.length > 0 && (
+                          <div>
+                            <p className="font-semibold text-foreground">잘 짚은 점</p>
+                            <ul className="mt-1 list-disc space-y-1 pl-4">
+                              {fb.strengthsKo.map((s, i) => (
+                                <li key={i}>{s}</li>
+                              ))}
+                            </ul>
+                          </div>
+                        )}
+
+                        {article.referencePoints && (
+                          <div className="space-y-1.5 border-t border-border/60 pt-3">
+                            <p>
+                              <strong className="text-foreground">중심 주장: </strong>
+                              {article.referencePoints.centralThesis}
+                            </p>
+                            <p>
+                              <strong className="text-foreground">기준 요약: </strong>
+                              {article.referencePoints.modelSummary}
+                            </p>
+                          </div>
+                        )}
+
+                        {outputs.length > 1 && (
+                          <div className="space-y-2 border-t border-border/60 pt-3">
+                            <p className="font-semibold text-foreground">
+                              이전 제출 ({outputs.length - 1}회)
+                            </p>
+                            {outputs.slice(1).map((prevOut) => (
+                              <p key={prevOut.id}>
+                                <span className="text-foreground">
+                                  [{OUTPUT_TYPE_LABELS_KO[prevOut.outputType]}
+                                  {prevOut.feedback
+                                    ? ` ${prevOut.feedback.comprehensionScore}/${prevOut.feedback.expressionScore}`
+                                    : ""}
+                                  ]
+                                </span>{" "}
+                                {prevOut.content}
+                              </p>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                </>
+              )}
             </>
-          )}
+          ) : null}
         </section>
       )}
 
@@ -895,8 +995,8 @@ export function ReaderWorkspace({
         </div>
       )}
 
-      {/* Minimal Floating Writing Pill (Shown only before first graded attempt so it never covers feedback) */}
-      {!latestOutput && !selection && !sheetOpen && (
+      {/* Minimal Floating Writing Pill (Hidden while grading or after first graded attempt) */}
+      {!latestOutput && !pendingSubmission && !failedSubmission && !selection && !sheetOpen && (
         <div className="fixed inset-x-0 bottom-5 z-30 flex justify-center px-4 pb-[env(safe-area-inset-bottom)]">
           <button
             type="button"
@@ -908,7 +1008,7 @@ export function ReaderWorkspace({
         </div>
       )}
 
-      {/* Focused Writing Bottom Sheet */}
+      {/* Focused Korean-Only Writing Bottom Sheet (text-base prevents mobile zoom) */}
       {sheetOpen && (
         <div
           className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 backdrop-blur-[1px] sm:items-center sm:p-4"
@@ -917,10 +1017,32 @@ export function ReaderWorkspace({
           }}
         >
           <div className="w-full max-w-xl rounded-t-3xl border border-border bg-surface p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-2xl sm:rounded-2xl sm:p-6 space-y-4">
-            <div className="flex items-baseline justify-between">
-              <h2 className="font-serif text-lg font-bold text-foreground">
-                내 말로 정리하기
-              </h2>
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <h2 className="font-serif text-lg font-bold text-foreground">
+                  내 말로 정리하기
+                </h2>
+                <div className="flex gap-1 rounded-lg bg-background p-0.5 text-xs">
+                  {(["thesis", "summary"] as const).map((t) => (
+                    <button
+                      key={t}
+                      type="button"
+                      onClick={() => {
+                        setOutputType(t);
+                        setGradeError(null);
+                      }}
+                      className={`min-h-7 rounded-md px-2.5 font-medium transition-colors ${
+                        outputType === t
+                          ? "bg-foreground text-background"
+                          : "text-muted hover:text-foreground"
+                      }`}
+                    >
+                      {OUTPUT_TYPE_LABELS_KO[t]}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
               <button
                 type="button"
                 disabled={grading}
@@ -932,53 +1054,20 @@ export function ReaderWorkspace({
             </div>
 
             <form onSubmit={handleGradeSubmit} className="space-y-3.5">
-              <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                <div className="flex gap-1 rounded-lg bg-background p-0.5">
-                  {(["thesis", "summary"] as const).map((t) => (
-                    <button
-                      key={t}
-                      type="button"
-                      onClick={() => setOutputType(t)}
-                      className={`min-h-7.5 rounded-md px-2.5 font-medium transition-colors ${
-                        outputType === t
-                          ? "bg-foreground text-background"
-                          : "text-muted hover:text-foreground"
-                      }`}
-                    >
-                      {OUTPUT_TYPE_LABELS_KO[t]}
-                    </button>
-                  ))}
-                </div>
-
-                <div className="flex gap-1 rounded-lg bg-background p-0.5">
-                  {(["ko", "en", "ja"] as const).map((lang) => (
-                    <button
-                      key={lang}
-                      type="button"
-                      onClick={() => setOutputLanguage(lang)}
-                      className={`min-h-7.5 rounded-md px-2.5 font-medium transition-colors ${
-                        outputLanguage === lang
-                          ? "bg-foreground text-background"
-                          : "text-muted hover:text-foreground"
-                      }`}
-                    >
-                      {LANGUAGE_LABELS_KO[lang]}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
               <textarea
                 rows={outputType === "thesis" ? 3 : 6}
                 autoFocus
                 value={outputContent}
-                onChange={(e) => updateDraftContent(e.target.value)}
+                onChange={(e) => {
+                  updateDraftContent(e.target.value);
+                  if (gradeError) setGradeError(null);
+                }}
                 placeholder={
                   outputType === "thesis"
-                    ? `${LANGUAGE_LABELS_KO[outputLanguage]}로 핵심 주장을 한 문장으로 적어 보세요.`
-                    : `${LANGUAGE_LABELS_KO[outputLanguage]}로 중심 주장과 핵심 논거를 3~5문장으로 요약해 보세요.`
+                    ? "이 글의 핵심 주장을 내 말로 한 문장 적어 보세요."
+                    : "중심 주장과 핵심 근거를 3~5문장으로 요약해 보세요."
                 }
-                className="w-full resize-none rounded-xl border border-border bg-background p-3.5 text-sm leading-relaxed text-foreground placeholder:text-muted/60 focus:border-foreground/30 focus:outline-none"
+                className="w-full resize-none rounded-xl border border-border bg-background p-3.5 text-base leading-relaxed text-foreground placeholder:text-muted/60 focus:border-foreground/30 focus:outline-none sm:text-sm"
               />
 
               {gradeError && <p className="text-xs text-bad">{gradeError}</p>}
@@ -992,7 +1081,7 @@ export function ReaderWorkspace({
                   disabled={grading}
                   className="rounded-xl bg-foreground px-5 py-2.5 text-xs font-semibold text-background transition-opacity hover:opacity-90 disabled:opacity-50"
                 >
-                  {grading ? "채점 중…" : "채점받기 →"}
+                  채점받기 →
                 </button>
               </div>
             </form>

@@ -1,7 +1,8 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useState, useTransition } from "react";
 import {
   CURATED_READINGS,
   getCuratedReadingMeta,
@@ -9,48 +10,70 @@ import {
 import { LANGUAGE_LABELS_KO } from "@/domain/schemas";
 import { createArticleAction } from "@/server/actions";
 
+export type ExistingCuratedLookup = Record<
+  string,
+  {
+    id: string;
+    scoreText: string | null;
+  }
+>;
+
 export function SampleArticleButtons({
-  existingTitles = [],
+  existingByTitle = {},
 }: {
-  existingTitles?: string[];
+  existingByTitle?: ExistingCuratedLookup;
 }) {
   const router = useRouter();
-  const [loadingId, setLoadingId] = useState<string | null>(null);
+  const [isPending, startTransition] = useTransition();
+  const [activeId, setActiveId] = useState<string | null>(null);
   const [expanded, setExpanded] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const existingSet = new Set(existingTitles);
-
-  // Pick 1 unread passage per language (ko, en, ja) for a calm 3-row default view
-  const unread = CURATED_READINGS.filter((item) => !existingSet.has(item.title));
-  const pool = unread.length >= 3 ? unread : CURATED_READINGS;
+  // Prefer an unread passage per language first; if all passages of a language were opened, keep showing one so every row stays accessible.
   const featuredThree = (["ko", "en", "ja"] as const)
-    .map((lang) => pool.find((item) => item.language === lang))
+    .map(
+      (lang) =>
+        CURATED_READINGS.find(
+          (item) => item.language === lang && !existingByTitle[item.title],
+        ) ?? CURATED_READINGS.find((item) => item.language === lang),
+    )
     .filter((item): item is NonNullable<typeof item> => Boolean(item));
 
   const visibleItems = expanded ? CURATED_READINGS : featuredThree;
 
-  async function handleOpen(id: string) {
+  function handleOpen(id: string) {
     const item = CURATED_READINGS.find((r) => r.id === id);
-    if (!item) return;
+    if (!item || isPending) return;
 
-    setLoadingId(id);
-    setError(null);
-    const res = await createArticleAction({
-      title: item.title,
-      sourceType: item.sourceType,
-      sourceLabel: item.sourceLabel,
-      language: item.language,
-      rawText: item.rawText,
-      tags: item.tags,
-      examCommentary: item.examCommentary,
-    });
-    if (!res.ok) {
-      setError(res.error);
-      setLoadingId(null);
+    const existing = existingByTitle[item.title];
+    if (existing) {
+      router.push(`/articles/${existing.id}`);
       return;
     }
-    router.push(`/articles/${res.data.articleId}`);
+
+    setActiveId(id);
+    setError(null);
+    startTransition(async () => {
+      try {
+        const res = await createArticleAction({
+          title: item.title,
+          sourceType: item.sourceType,
+          sourceLabel: item.sourceLabel,
+          language: item.language,
+          rawText: item.rawText,
+          tags: item.tags,
+          examCommentary: item.examCommentary,
+          referencePoints: item.referencePoints,
+        });
+        if (!res.ok) {
+          setError(res.error);
+          return;
+        }
+        router.push(`/articles/${res.data.articleId}`);
+      } catch {
+        setError("글을 열지 못했어요. 다시 한 번 눌러 주세요.");
+      }
+    });
   }
 
   return (
@@ -69,20 +92,47 @@ export function SampleArticleButtons({
       <div className="divide-y divide-border/70 border-y border-border/70">
         {visibleItems.map((item) => {
           const meta = getCuratedReadingMeta(item);
-          const isLoading = loadingId === item.id;
+          const existing = existingByTitle[item.title];
+          const isLoading = isPending && activeId === item.id;
+          const badgeText =
+            item.sourceType === "exam"
+              ? "비문학"
+              : LANGUAGE_LABELS_KO[item.language];
+
+          if (existing) {
+            return (
+              <Link
+                key={item.id}
+                href={`/articles/${existing.id}`}
+                className="group flex w-full items-baseline justify-between gap-3 py-3 text-left transition-colors"
+              >
+                <div className="flex min-w-0 items-baseline gap-2.5">
+                  <span className="w-10 shrink-0 text-[11px] text-muted">
+                    {badgeText}
+                  </span>
+                  <span className="truncate font-serif text-[15px] text-foreground group-hover:text-accent">
+                    {item.title}
+                  </span>
+                </div>
+                <span className="shrink-0 text-xs text-muted">
+                  {existing.scoreText ? `${existing.scoreText} · ` : "읽음 · "}
+                  {meta.minutes}분
+                </span>
+              </Link>
+            );
+          }
+
           return (
             <button
               key={item.id}
               type="button"
-              disabled={loadingId !== null}
+              disabled={isPending}
               onClick={() => handleOpen(item.id)}
               className="group flex w-full items-baseline justify-between gap-3 py-3 text-left transition-colors disabled:opacity-50"
             >
               <div className="flex min-w-0 items-baseline gap-2.5">
                 <span className="w-10 shrink-0 text-[11px] text-muted">
-                  {item.sourceType === "exam"
-                    ? "비문학"
-                    : LANGUAGE_LABELS_KO[item.language]}
+                  {badgeText}
                 </span>
                 <span className="truncate font-serif text-[15px] text-foreground group-hover:text-accent">
                   {item.title}

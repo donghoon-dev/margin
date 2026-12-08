@@ -1,12 +1,14 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
 import { getAIProvider, toKoreanAIErrorMessage } from "@/ai";
 import {
   AnnotationKindSchema,
   CardTypeSchema,
   LanguageSchema,
   OutputTypeSchema,
+  ReferencePointsSchema,
   SourceTypeSchema,
   type Annotation,
   type AnnotationKind,
@@ -81,6 +83,7 @@ export async function createArticleAction(input: {
   rawText: string;
   tags?: string[];
   examCommentary?: string;
+  referencePoints?: ReferencePoints | null;
 }): Promise<ActionResult<{ articleId: string }>> {
   const user = await requireUser();
   const paragraphs = splitParagraphs(input.rawText);
@@ -99,7 +102,12 @@ export async function createArticleAction(input: {
     .slice(0, 8);
 
   let referencePoints: ReferencePoints | null = null;
-  if (sourceType === "exam" && input.examCommentary?.trim()) {
+  if (input.referencePoints) {
+    const parsedRef = ReferencePointsSchema.safeParse(input.referencePoints);
+    if (parsedRef.success) {
+      referencePoints = parsedRef.data;
+    }
+  } else if (sourceType === "exam" && input.examCommentary?.trim()) {
     const lines = splitParagraphs(input.examCommentary.trim());
     referencePoints = {
       centralThesis: lines[0].slice(0, 600),
@@ -131,9 +139,35 @@ export async function createArticleAction(input: {
     return { ok: false, error: "글을 저장하지 못했어요. 잠시 후 다시 시도해 주세요." };
   }
 
+  const articleId = String(data.id);
+
+  // Pre-warm reference_points in the background while the user is reading so grading takes 1 fast LLM call.
+  if (!referencePoints) {
+    after(async () => {
+      try {
+        const ai = getAIProvider();
+        const extractedRef = await ai.extractReferencePoints({
+          title,
+          language,
+          paragraphs,
+        });
+        await supabase
+          .from("articles")
+          .update({
+            reference_points: extractedRef,
+            updated_at: new Date().toISOString(),
+          })
+          .eq("id", articleId)
+          .is("reference_points", null);
+      } catch (err) {
+        console.warn("[after:prewarmReferencePoints]", err instanceof Error ? err.message : err);
+      }
+    });
+  }
+
   revalidatePath("/today");
   revalidatePath("/archive");
-  return { ok: true, data: { articleId: String(data.id) } };
+  return { ok: true, data: { articleId } };
 }
 
 export async function magicIngestAction(input: {
@@ -474,9 +508,14 @@ export async function deleteCardAction(cardId: string): Promise<ActionResult<nul
 export async function submitOutputAndGradeAction(input: {
   articleId: string;
   outputType: OutputType;
-  outputLanguage: Language;
+  outputLanguage?: Language;
   content: string;
-}): Promise<ActionResult<OutputWithFeedback>> {
+}): Promise<
+  ActionResult<{
+    output: OutputWithFeedback;
+    referencePoints: ReferencePoints;
+  }>
+> {
   const user = await requireUser();
   const content = input.content.trim();
   if (content.length < 5) {
@@ -484,7 +523,7 @@ export async function submitOutputAndGradeAction(input: {
   }
 
   const outputType = OutputTypeSchema.catch("thesis").parse(input.outputType);
-  const outputLanguage = LanguageSchema.catch("ko").parse(input.outputLanguage);
+  const outputLanguage = LanguageSchema.catch("ko").parse(input.outputLanguage ?? "ko");
 
   const supabase = await createClient();
   const [articleRes, annotationsRes] = await Promise.all([
@@ -502,57 +541,75 @@ export async function submitOutputAndGradeAction(input: {
 
   const article = mapArticleRow(articleRes.data);
   const annotations = (annotationsRes.data ?? []).map(mapAnnotationRow);
+  const annotationDigest = annotations.map((a) => ({
+    kind: a.kind,
+    quoteText: a.quoteText,
+    note: a.note,
+  }));
 
   try {
     const ai = getAIProvider();
 
-    // ADR 0004: Generate and cache reference_points once per article so retries stay deterministic.
+    // Always execute at most ONE Gemini round-trip on the critical path:
+    // - If reference_points was pre-populated or pre-warmed via after(), call gradeOutput directly.
+    // - Otherwise extract reference_points + grade in a single combined LLM request and cache it.
     let referencePoints = article.referencePoints;
-    if (!referencePoints) {
-      referencePoints = await ai.extractReferencePoints({
-        title: article.title,
-        language: article.language,
+    let shouldPersistReference = false;
+    let graded;
+
+    if (referencePoints) {
+      graded = await ai.gradeOutput({
+        articleTitle: article.title,
+        articleLanguage: article.language,
         paragraphs: article.paragraphs,
+        referencePoints,
+        annotations: annotationDigest,
+        outputType,
+        outputLanguage,
+        content,
       });
-      await supabase
-        .from("articles")
-        .update({
-          reference_points: referencePoints,
-          updated_at: new Date().toISOString(),
-        })
-        .eq("id", article.id);
+    } else {
+      const combined = await ai.gradeOutputWithReference({
+        articleTitle: article.title,
+        articleLanguage: article.language,
+        paragraphs: article.paragraphs,
+        annotations: annotationDigest,
+        outputType,
+        outputLanguage,
+        content,
+      });
+      referencePoints = combined.referencePoints;
+      graded = combined.grading;
+      shouldPersistReference = true;
     }
 
-    const graded = await ai.gradeOutput({
-      articleTitle: article.title,
-      articleLanguage: article.language,
-      paragraphs: article.paragraphs,
-      referencePoints,
-      annotations: annotations.map((a) => ({
-        kind: a.kind,
-        quoteText: a.quoteText,
-        note: a.note,
-      })),
-      outputType,
-      outputLanguage,
-      content,
-    });
+    const [outRes] = await Promise.all([
+      supabase
+        .from("outputs")
+        .insert({
+          user_id: user.id,
+          article_id: article.id,
+          output_type: outputType,
+          output_language: outputLanguage,
+          content: content.slice(0, 6000),
+        })
+        .select("*")
+        .single(),
+      shouldPersistReference
+        ? supabase
+            .from("articles")
+            .update({
+              reference_points: referencePoints,
+              updated_at: new Date().toISOString(),
+            })
+            .eq("id", article.id)
+        : Promise.resolve(null),
+    ]);
 
-    const { data: outRow, error: outErr } = await supabase
-      .from("outputs")
-      .insert({
-        user_id: user.id,
-        article_id: article.id,
-        output_type: outputType,
-        output_language: outputLanguage,
-        content: content.slice(0, 6000),
-      })
-      .select("*")
-      .single();
-
-    if (outErr || !outRow) {
+    if (outRes.error || !outRes.data) {
       return { ok: false, error: "작성한 답안을 저장하지 못했어요." };
     }
+    const outRow = outRes.data;
 
     const [fbRes] = await Promise.all([
       supabase
@@ -591,14 +648,17 @@ export async function submitOutputAndGradeAction(input: {
     return {
       ok: true,
       data: {
-        id: String(outRow.id),
-        userId: user.id,
-        articleId: article.id,
-        outputType,
-        outputLanguage,
-        content,
-        createdAt: String(outRow.created_at),
-        feedback: mapFeedbackRow(fbRes.data),
+        output: {
+          id: String(outRow.id),
+          userId: user.id,
+          articleId: article.id,
+          outputType,
+          outputLanguage,
+          content,
+          createdAt: String(outRow.created_at),
+          feedback: mapFeedbackRow(fbRes.data),
+        },
+        referencePoints,
       },
     };
   } catch (err) {

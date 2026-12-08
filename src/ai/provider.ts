@@ -81,6 +81,13 @@ export interface GradeOutputInput {
   content: string;
 }
 
+export type GradeWithReferenceInput = Omit<GradeOutputInput, "referencePoints">;
+
+export interface CombinedGradingOutput {
+  referencePoints: ReferencePoints;
+  grading: GradingResult;
+}
+
 export interface ExplainVocabInput {
   term: string;
   contextSentence: string;
@@ -97,5 +104,6 @@ export interface MarginAIProvider {
   extractOcrText(input: ExtractOcrInput): Promise<OcrExtraction>;
   extractReferencePoints(input: ExtractReferenceInput): Promise<ReferencePoints>;
   gradeOutput(input: GradeOutputInput): Promise<GradingResult>;
+  gradeOutputWithReference(input: GradeWithReferenceInput): Promise<CombinedGradingOutput>;
   explainVocabulary(input: ExplainVocabInput): Promise<VocabExplanation>;
 }

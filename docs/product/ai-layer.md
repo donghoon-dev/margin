@@ -1,17 +1,17 @@
 # AI Layer (`src/ai/`)
 
-Implements [ADR 0004](../adr/0004-ai-grading-cached-rubric-and-ocr.md). Server-only (`import "server-only"`): never import `src/ai/index.ts` or `src/ai/gemini.ts` from Client Components.
+Implements [ADR 0004](../adr/0004-ai-grading-cached-rubric-and-ocr.md) and [ADR 0006](../adr/0006-korean-only-writing-and-single-call-grading.md). Server-only (`import "server-only"`): never import `src/ai/index.ts` or `src/ai/gemini.ts` from Client Components.
 
 ## Files
 
 | File | Role |
 | --- | --- |
-| `provider.ts` | `MarginAIProvider` interface (`extractOcrText`, `extractReferencePoints`, `gradeOutput`, `explainVocabulary`), `AIImage`, typed `AIError`, and Korean UI error mapper (`toKoreanAIErrorMessage`) |
+| `provider.ts` | `MarginAIProvider` interface (`extractOcrText`, `extractReferencePoints`, `gradeOutput`, `gradeOutputWithReference`, `explainVocabulary`), `AIImage`, typed `AIError`, and Korean UI error mapper (`toKoreanAIErrorMessage`) |
 | `index.ts` | `getAIProvider()` factory and `isMockAIEnabled()` helper |
-| `gemini.ts` | Gemini REST adapter (`responseMimeType: "application/json"`, `responseJsonSchema`, model fallback list, 1s retry on 429/503, 20s timeout, token usage logging) |
+| `gemini.ts` | Gemini REST adapter (`responseMimeType: "application/json"`, `responseJsonSchema`, model fallback list, 600ms retry on 429, immediate fall-through on 503, 12s timeout, token usage logging) |
 | `mock.ts` | Deterministic offline `MockProvider` enabling full development and unit testing without network or API keys |
-| `prompts.ts` | System and user prompts enforcing dual-axis grading (Comprehension vs. Expression), Korean coaching explanations (`해요체`), and target-language (`ko`/`en`/`ja`) rewrites |
-| `output.ts` | Lean constrained JSON schemas + strict Zod validators computing deterministic 0–100 axis scores from 1–5 rubric items |
+| `prompts.ts` | System and user prompts enforcing concise single-call or cached-rubric dual-axis grading (Comprehension vs. Korean Expression clarity) and Korean coaching explanations (`해요체`) |
+| `output.ts` | Lean constrained JSON schemas (`gradingResultJsonSchema`, `gradingWithReferenceJsonSchema`) + strict Zod validators computing deterministic 0–100 axis scores from 1–5 rubric items |
 
 ## Provider Selection (`env`)
 

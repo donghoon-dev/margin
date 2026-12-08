@@ -10,7 +10,12 @@ import {
   type ReferencePoints,
 } from "@/domain/schemas";
 import { deriveTitleFromText, detectLanguage } from "@/domain/text";
-import { AIError, type OcrExtraction, type VocabExplanation } from "./provider";
+import {
+  AIError,
+  type CombinedGradingOutput,
+  type OcrExtraction,
+  type VocabExplanation,
+} from "./provider";
 
 export const ocrExtractionJsonSchema = {
   type: "object",
@@ -68,6 +73,15 @@ export const gradingResultJsonSchema = {
   required: ["rubricBreakdown", "strengthsKo", "missedPointsKo", "rewrites", "coachingKo"],
 };
 
+export const gradingWithReferenceJsonSchema = {
+  type: "object",
+  properties: {
+    referencePoints: referencePointsJsonSchema,
+    ...gradingResultJsonSchema.properties,
+  },
+  required: ["referencePoints", ...gradingResultJsonSchema.required],
+};
+
 export const vocabExplanationJsonSchema = {
   type: "object",
   properties: {
@@ -119,8 +133,7 @@ export function parseOcrExtraction(raw: string): OcrExtraction {
   };
 }
 
-export function parseReferencePoints(raw: string): ReferencePoints {
-  const json = parseRawJson(raw);
+function parseReferencePointsObject(json: unknown): ReferencePoints {
   const schema = z.object({
     centralThesis: z.string().min(1),
     keyPoints: z.array(z.string().min(1)).min(1),
@@ -146,11 +159,11 @@ export function parseReferencePoints(raw: string): ReferencePoints {
   return checked.data;
 }
 
-export function parseGradingResult(raw: string): GradingResult {
-  const json = parseRawJson(raw) as Record<string, unknown>;
-  if (!json || typeof json !== "object") {
-    throw new AIError("invalid_output", "Grading output is not an object");
-  }
+export function parseReferencePoints(raw: string): ReferencePoints {
+  return parseReferencePointsObject(parseRawJson(raw));
+}
+
+function parseGradingResultObject(json: Record<string, unknown>): GradingResult {
   const rbRaw = (json.rubricBreakdown ?? {}) as Record<string, unknown>;
   const rubricBreakdown = RubricBreakdownSchema.parse({
     coreCoverage: clampRubricScore(rbRaw.coreCoverage),
@@ -207,6 +220,25 @@ export function parseGradingResult(raw: string): GradingResult {
     rewrites,
     coachingKo,
   });
+}
+
+export function parseGradingResult(raw: string): GradingResult {
+  const json = parseRawJson(raw) as Record<string, unknown>;
+  if (!json || typeof json !== "object") {
+    throw new AIError("invalid_output", "Grading output is not an object");
+  }
+  return parseGradingResultObject(json);
+}
+
+export function parseGradingWithReference(raw: string): CombinedGradingOutput {
+  const json = parseRawJson(raw) as Record<string, unknown>;
+  if (!json || typeof json !== "object") {
+    throw new AIError("invalid_output", "Combined grading output is not an object");
+  }
+  return {
+    referencePoints: parseReferencePointsObject(json.referencePoints),
+    grading: parseGradingResultObject(json),
+  };
 }
 
 export function parseVocabExplanation(raw: string): VocabExplanation {

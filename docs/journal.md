@@ -36,3 +36,12 @@
   - Removed stacked card boxes across `/today`, `/articles/[id]`, `/review`, and `/archive` in favor of a single composer sheet + quiet hairline dividers (`divide-y`).
   - Unboxed Reader paragraphs directly onto the warm paper canvas, converted selection actions and vocab confirmation toast to fixed floating pills (eliminating layout shift), auto-retired the floating bottom writing button once feedback is present, and flattened feedback to remove 4-layer nested boxes and duplicated user sentence strikethroughs.
   - Shortened CJK auto-derived fallback titles (`≤28` chars) so pasted Korean/Japanese prose renders as a crisp 1-line title.
+
+## 2026-12-09
+
+- Recorded [ADR 0006](./adr/0006-korean-only-writing-and-single-call-grading.md) and shipped **`v0.4.0` Fast Single-Call Grading, Korean-Only Writing & Mobile Polish**:
+  - Fixed `SampleArticleButtons` (`src/app/today/sample-article-button.tsx`) where `loadingId` stayed non-null in Next.js Router Cache on back navigation (disabling all curated buttons) and mapped previously opened curated items to instant `<Link>` navigation (`읽음` / score badge) instead of inserting duplicate rows.
+  - Simplified output composition strictly to Korean (`ko`), removing the trilingual output toggle from `ReaderWorkspace` so English/Japanese readings focus purely on comprehension and natural Korean expression.
+  - Eliminated 2-call sequential Gemini grading latency: embedded static `referencePoints` across all 6 curated readings, added Next.js `after()` background rubric pre-warming on article creation, added `gradeOutputWithReference` single-call fallback, tightened output token budgets, and switched `503` responses to immediate model fall-through (`12s` timeout).
+  - Replaced modal `"채점 중…"` waiting with an immediate sheet-close + inline paper progress view showing the user's submitted sentence and live grading stage captions, plus one-tap inline retry on error.
+  - Updated all mobile `<input>` and `<textarea>` elements to `16px` (`text-base sm:text-sm` / `sm:text-xs`) to stop iOS Safari auto-zoom when tapping `한 줄 핵심 적기` or `여백 메모`.

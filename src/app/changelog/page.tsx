@@ -17,6 +17,19 @@ export default function ChangelogPage() {
       <div className="space-y-4">
         <article className="rounded-2xl border border-border bg-surface p-6">
           <div className="flex items-baseline justify-between">
+            <h2 className="font-serif text-lg font-bold">v0.4.0 — 빠른 단일 호출 채점 · 한국어 전용 쓰기 · 모바일 개선</h2>
+            <span className="text-xs text-muted">2026-12-09</span>
+          </div>
+          <ul className="mt-3 list-disc space-y-1.5 pl-4 text-sm leading-relaxed text-muted">
+            <li>채점 속도 대폭 개선: 추천 읽을거리 6편 기준 요약 내장, 읽는 동안 백그라운드 사전 분석 및 단일 호출 통합 채점으로 대기 시간 단축</li>
+            <li>답답한 팝업 대기 제거: 채점받기를 누르면 시트가 즉시 닫히고 본문 아래에서 내 문장과 채점 진행 단계를 바로 표시</li>
+            <li>한국어 전용 쓰기 시트: 영어·일본어 원문을 읽더라도 요약과 한 줄 핵심은 부담 없이 한국어로만 작성하도록 단순화</li>
+            <li>추천 읽을거리 재열기 수정 및 모바일 입력창(16px) 자동 화면 확대 방지</li>
+          </ul>
+        </article>
+
+        <article className="rounded-2xl border border-border bg-surface p-6">
+          <div className="flex items-baseline justify-between">
             <h2 className="font-serif text-lg font-bold">v0.3.0 — 종이와 먹(Paper & Hairline) 초간결 UI</h2>
             <span className="text-xs text-muted">2026-12-08</span>
           </div>

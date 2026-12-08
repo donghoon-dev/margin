@@ -8,7 +8,7 @@ Static index of project documentation. Keep live execution state, attempted dead
 | --- | --- |
 | [status.md](./status.md) | **Live project status, human setup checklist, dead-ends, open decisions, and next exact step.** Always read first |
 | [journal.md](./journal.md) | Chronological log of completed work sessions |
-| [adr/README.md](./adr/README.md) | Architecture & Product Decision Records (`0001`–`0005`) |
+| [adr/README.md](./adr/README.md) | Architecture & Product Decision Records (`0001`–`0006`) |
 
 ## Product & Domain Specifications
 

@@ -1,8 +1,10 @@
 import "server-only";
 import {
   gradingResultJsonSchema,
+  gradingWithReferenceJsonSchema,
   ocrExtractionJsonSchema,
   parseGradingResult,
+  parseGradingWithReference,
   parseOcrExtraction,
   parseReferencePoints,
   parseVocabExplanation,
@@ -13,6 +15,7 @@ import {
   explainVocabPrompt,
   extractReferencePrompt,
   gradeOutputPrompt,
+  gradeWithReferencePrompt,
   ocrPrompt,
 } from "./prompts";
 import {
@@ -22,13 +25,14 @@ import {
   type ExtractOcrInput,
   type ExtractReferenceInput,
   type GradeOutputInput,
+  type GradeWithReferenceInput,
   type MarginAIProvider,
 } from "./provider";
 
 const API_BASE = "https://generativelanguage.googleapis.com/v1beta";
-const TIMEOUT_MS = 20_000;
-const RETRY_SAME_MODEL = new Set([429, 503]);
-const RETRY_DELAY_MS = 1_000;
+const TIMEOUT_MS = 12_000;
+const RETRY_SAME_MODEL = new Set([429]);
+const RETRY_DELAY_MS = 600;
 const FALL_THROUGH = new Set([0, 404, 429, 500, 503, 504]);
 
 interface GeminiUsageMetadata {
@@ -81,6 +85,15 @@ export class GeminiProvider implements MarginAIProvider {
     const { system, user } = gradeOutputPrompt(input);
     const text = await this.generate(system, user, undefined, gradingResultJsonSchema);
     return parseGradingResult(text);
+  }
+
+  async gradeOutputWithReference(input: GradeWithReferenceInput) {
+    if (!input.content.trim()) {
+      throw new AIError("invalid_input", "요약 내용을 입력해 주세요.");
+    }
+    const { system, user } = gradeWithReferencePrompt(input);
+    const text = await this.generate(system, user, undefined, gradingWithReferenceJsonSchema);
+    return parseGradingWithReference(text);
   }
 
   async explainVocabulary(input: ExplainVocabInput) {
