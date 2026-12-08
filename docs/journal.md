@@ -27,3 +27,8 @@
 - Diagnosed and resolved production sample-article save failure (`글을 저장하지 못했어요`) on `https://margin-mu-pink.vercel.app`:
   - Vercel runtime logs showed `[createArticleAction] Invalid schema: margin` (`HTTP 406` / `PGRST106` on `POST /rest/v1/articles`), while Supabase PostgREST logs showed the worker had loaded only `10 Relations` (`public` + `cadence`) despite Data API settings displaying `4 of 4 schemas exposed`.
   - Confirmed SQL `NOTIFY pgrst, 'reload config'` does not reload platform-managed `db_schema` on Supabase; toggled `margin` off → Save → on → Save in Data API Settings to trigger a clean PostgREST restart (`SIGTERM`), confirming `Schema cache loaded 16 Relations, 24 Relationships` in `/logs/postgrest-logs`.
+- Designed and implemented **`v0.2.0` Minimal Editorial UX & Quick-Win Backlog**:
+  - Replaced the 4-tab / 7-field ingestion screen with `MagicIngestBox` (`magicIngestAction` auto-detecting standalone URLs vs. prose + 1-tap ephemeral OCR + collapsed optional metadata) directly on `/today`, and registered PWA `share_target` in `manifest.ts`.
+  - Simplified navigation from 4 bottom tabs to 3 (`오늘 · 복습 · 서재`), hiding the bottom nav inside `/articles/[id]` so the Reader owns a single sticky writing bar.
+  - Rebuilt `ReaderWorkspace` into a distraction-free book view: stripped 30+ per-paragraph header buttons, added debounced `selectionchange` selection pill, 1-tap `quickCreateVocabCardAction` (with Japanese furigana reading prompt + undo toast), focused bottom writing sheet with `useSyncExternalStore` local draft auto-save, and progressive-disclosure grading feedback.
+  - Added reading duration estimates (`estimateReadingMinutes`) and a 6-item trilingual + analytical exam curated reading shelf (`CURATED_READINGS`).

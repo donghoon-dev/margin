@@ -20,7 +20,12 @@ import {
 } from "@/domain/schemas";
 import { scheduleCardReview, type SrsRating } from "@/domain/srs";
 import { toSeoulDateString } from "@/domain/stats";
-import { deriveTitleFromText, detectLanguage, splitParagraphs } from "@/domain/text";
+import {
+  deriveTitleFromText,
+  detectLanguage,
+  isLikelyUrl,
+  splitParagraphs,
+} from "@/domain/text";
 import { fetchAndExtractUrl, type ExtractedUrlArticle } from "@/lib/extract-url";
 import { createClient } from "@/lib/supabase/server";
 import { requireUser } from "./auth";
@@ -129,6 +134,51 @@ export async function createArticleAction(input: {
   revalidatePath("/today");
   revalidatePath("/archive");
   return { ok: true, data: { articleId: String(data.id) } };
+}
+
+export async function magicIngestAction(input: {
+  rawInput: string;
+  title?: string;
+  language?: Language;
+  sourceLabel?: string;
+  tags?: string[];
+  examCommentary?: string;
+  sourceTypeHint?: SourceType;
+}): Promise<ActionResult<{ articleId: string }>> {
+  await requireUser();
+  const trimmed = input.rawInput.trim();
+  if (!trimmed) {
+    return { ok: false, error: "웹 링크나 읽을 글을 붙여넣어 주세요." };
+  }
+
+  if (isLikelyUrl(trimmed)) {
+    try {
+      const extracted = await fetchAndExtractUrl(trimmed);
+      return createArticleAction({
+        title: input.title?.trim() || extracted.title,
+        sourceType: "url",
+        sourceUrl: extracted.sourceUrl,
+        sourceLabel: input.sourceLabel?.trim() || extracted.sourceLabel,
+        language: input.language ?? extracted.language,
+        rawText: extracted.paragraphs.join("\n\n"),
+        tags: input.tags,
+      });
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "웹페이지를 가져오지 못했어요.";
+      return { ok: false, error: message };
+    }
+  }
+
+  const hasExamCommentary = Boolean(input.examCommentary?.trim());
+  return createArticleAction({
+    title: input.title,
+    sourceType: hasExamCommentary ? "exam" : (input.sourceTypeHint ?? "paste"),
+    sourceLabel: input.sourceLabel,
+    language: input.language,
+    rawText: trimmed,
+    tags: input.tags,
+    examCommentary: input.examCommentary,
+  });
 }
 
 export async function updateParagraphAction(input: {
@@ -304,6 +354,57 @@ export async function createCardAction(input: {
   revalidatePath("/review");
   revalidatePath("/today");
   return { ok: true, data: mapCardRow(data) };
+}
+
+export async function quickCreateVocabCardAction(input: {
+  articleId: string;
+  term: string;
+  contextSentence: string;
+  articleLanguage: Language;
+}): Promise<ActionResult<{ card: SrsCard; meaningPreview: string }>> {
+  await requireUser();
+  const cleanTerm = input.term.trim();
+  if (!cleanTerm) {
+    return { ok: false, error: "저장할 단어나 표현을 선택해 주세요." };
+  }
+  if (cleanTerm.length > 140) {
+    return { ok: false, error: "단어나 표현은 한 구절 이내로 짧게 선택해 주세요." };
+  }
+
+  try {
+    const ai = getAIProvider();
+    const explained = await ai.explainVocabulary({
+      term: cleanTerm,
+      contextSentence: input.contextSentence,
+      articleLanguage: input.articleLanguage,
+    });
+    const backText = `${explained.meaningKo}\n(${explained.nuanceKo})`;
+    const cardType: CardType =
+      cleanTerm.includes(" ") || cleanTerm.length > 16 ? "expression" : "word";
+
+    const created = await createCardAction({
+      articleId: input.articleId,
+      cardType,
+      language: input.articleLanguage,
+      frontText: cleanTerm,
+      backText,
+      contextSentence: input.contextSentence,
+    });
+
+    if (!created.ok) {
+      return created;
+    }
+
+    return {
+      ok: true,
+      data: {
+        card: created.data,
+        meaningPreview: explained.meaningKo,
+      },
+    };
+  } catch (err) {
+    return { ok: false, error: toKoreanAIErrorMessage(err) };
+  }
 }
 
 export async function reviewCardAction(input: {

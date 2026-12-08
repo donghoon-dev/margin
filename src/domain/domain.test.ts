@@ -1,12 +1,16 @@
 import { describe, expect, it } from "vitest";
 import { buildQuoteAnchor, resolveQuoteRange, segmentParagraphHighlights } from "./anchors";
+import { CURATED_READINGS, getCuratedReadingMeta } from "./curated-readings";
 import { computeAxisScores } from "./schemas";
 import { previewIntervalsKo, scheduleCardReview } from "./srs";
 import { computeStudyStreak, summarizeTrackTrend } from "./stats";
 import {
   deriveTitleFromText,
   detectLanguage,
+  estimateReadingMinutes,
   extractContextSentence,
+  extractSharedUrlOrText,
+  isLikelyUrl,
   splitParagraphs,
 } from "./text";
 
@@ -35,6 +39,33 @@ describe("text utilities", () => {
     expect(extractContextSentence(para, "exposes gaps")).toBe(
       "Active writing exposes gaps in understanding.",
     );
+  });
+
+  it("identifies standalone URLs, parses Web Share Target payloads, and estimates reading time", () => {
+    expect(isLikelyUrl("https://paulgraham.com/read.html")).toBe(true);
+    expect(isLikelyUrl("https://example.com/a\n본문이 섞인 텍스트")).toBe(false);
+    expect(isLikelyUrl("그냥 한국어 문장입니다.")).toBe(false);
+
+    expect(
+      extractSharedUrlOrText({
+        text: "흥미로운 칼럼 공유 https://example.com/articles/42",
+      }),
+    ).toEqual({
+      initialInput: "https://example.com/articles/42",
+      initialTitle: "흥미로운 칼럼 공유",
+    });
+
+    expect(estimateReadingMinutes(["짧은 문단입니다."], "ko")).toBe(1);
+    expect(
+      estimateReadingMinutes([Array.from({ length: 620 }, () => "word").join(" ")], "en"),
+    ).toBe(3);
+
+    expect(CURATED_READINGS.length).toBeGreaterThanOrEqual(6);
+    for (const item of CURATED_READINGS) {
+      const meta = getCuratedReadingMeta(item);
+      expect(meta.paragraphsCount).toBeGreaterThanOrEqual(2);
+      expect(meta.minutes).toBeGreaterThanOrEqual(1);
+    }
   });
 });
 

@@ -19,8 +19,17 @@ export default function manifest(): MetadataRoute.Manifest {
       { src: "/icons/maskable-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
     ],
     shortcuts: [
-      { name: "새 글 추가", short_name: "새 글", url: "/ingest" },
+      { name: "오늘의 읽기", short_name: "오늘", url: "/today" },
       { name: "오늘의 복습", short_name: "복습", url: "/review" },
     ],
+    share_target: {
+      action: "/ingest",
+      method: "GET",
+      params: {
+        title: "title",
+        text: "text",
+        url: "url",
+      },
+    },
   };
 }

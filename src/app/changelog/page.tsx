@@ -17,6 +17,20 @@ export default function ChangelogPage() {
       <div className="space-y-4">
         <article className="rounded-2xl border border-border bg-surface p-6">
           <div className="flex items-baseline justify-between">
+            <h2 className="font-serif text-lg font-bold">v0.2.0 — 미니멀 에디토리얼 UX & 원탭 학습 흐름</h2>
+            <span className="text-xs text-muted">2026-12-08</span>
+          </div>
+          <ul className="mt-3 list-disc space-y-1.5 pl-4 text-sm leading-relaxed text-muted">
+            <li>원박스 매직 입력창 도입: 링크·본문 자동 판별과 사진 스캔을 입력창 하나로 통합</li>
+            <li>하단 3탭(오늘 · 복습 · 서재) 압축 및 모바일 공유하기(Web Share Target) 지원</li>
+            <li>종이책 몰입형 리더: 문단별 반복 버튼 제거, 드래그 캡슐 및 원탭 AI 단어장(일본어 후리가나 포함)</li>
+            <li>집중형 하단 요약 시트, 초안 로컬 자동 임시저장, 핵심 요약형 피드백 카드</li>
+            <li>원탭 추천 지문 선반(한·영·일·실전 비문학 6종) 및 예상 읽기 시간 표시</li>
+          </ul>
+        </article>
+
+        <article className="rounded-2xl border border-border bg-surface p-6">
+          <div className="flex items-baseline justify-between">
             <h2 className="font-serif text-lg font-bold">v0.1.0 — 첫 번째 요약·복습 루프</h2>
             <span className="text-xs text-muted">2026-12-07</span>
           </div>

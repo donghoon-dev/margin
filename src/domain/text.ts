@@ -113,3 +113,66 @@ export function extractContextSentence(paragraph: string, target: string): strin
   const chosen = found ?? cleanParagraph;
   return chosen.length <= 280 ? chosen : `${chosen.slice(0, 277)}…`;
 }
+
+/**
+ * Checks if a raw single-box input is a standalone HTTP(S) URL rather than article prose.
+ */
+export function isLikelyUrl(raw: string): boolean {
+  const trimmed = raw.trim();
+  if (!trimmed || /\s/.test(trimmed)) return false;
+  try {
+    const parsed = new URL(trimmed);
+    return parsed.protocol === "http:" || parsed.protocol === "https:";
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Extracts the first HTTP(S) URL inside shared mobile text (e.g. "Title https://example.com/post")
+ * when the non-URL portion is short metadata rather than a full pasted article.
+ */
+export function extractSharedUrlOrText(params: {
+  url?: string | null;
+  text?: string | null;
+  title?: string | null;
+}): { initialInput: string; initialTitle: string } {
+  const cleanUrl = (params.url ?? "").trim();
+  const cleanText = (params.text ?? "").trim();
+  const cleanTitle = (params.title ?? "").trim();
+
+  if (cleanUrl && isLikelyUrl(cleanUrl)) {
+    return { initialInput: cleanUrl, initialTitle: cleanTitle };
+  }
+
+  const urlMatch = cleanText.match(/https?:\/\/[^\s]+/);
+  if (urlMatch && cleanText.replace(urlMatch[0], "").trim().length < 120) {
+    const leftover = cleanText.replace(urlMatch[0], "").trim();
+    return {
+      initialInput: urlMatch[0],
+      initialTitle: cleanTitle || leftover,
+    };
+  }
+
+  return {
+    initialInput: cleanText || cleanUrl,
+    initialTitle: cleanTitle,
+  };
+}
+
+/**
+ * Estimates reading duration in minutes (minimum 1 minute) for Korean, English, and Japanese passages.
+ */
+export function estimateReadingMinutes(paragraphs: string[], language: Language): number {
+  const full = paragraphs.join(" ").trim();
+  if (!full) return 1;
+
+  if (language === "en") {
+    const words = full.split(/\s+/).filter(Boolean).length;
+    return Math.max(1, Math.round(words / 200));
+  }
+
+  const charCount = full.replace(/\s+/g, "").length;
+  const charsPerMinute = language === "ja" ? 450 : 500;
+  return Math.max(1, Math.round(charCount / charsPerMinute));
+}

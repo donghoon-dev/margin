@@ -11,6 +11,7 @@ import {
   type Language,
 } from "@/domain/schemas";
 import type { TrackTrendSummary } from "@/domain/stats";
+import { estimateReadingMinutes } from "@/domain/text";
 import type { ArticleSummaryItem } from "@/server/data";
 
 export function ArchiveView({
@@ -131,7 +132,8 @@ export function ArchiveView({
                       <span className="rounded-md bg-surface-subtle px-1.5 py-0.5 font-semibold text-foreground">
                         {LANGUAGE_SHORT[art.language]}
                       </span>
-                      <span>{art.sourceLabel || SOURCE_TYPE_LABELS_KO[art.sourceType]}</span>
+                      <span>약 {estimateReadingMinutes(art.paragraphs, art.language)}분</span>
+                      <span>· {art.sourceLabel || SOURCE_TYPE_LABELS_KO[art.sourceType]}</span>
                     </div>
                     {art.latestComprehensionScore !== null ? (
                       <span className="font-medium text-good">

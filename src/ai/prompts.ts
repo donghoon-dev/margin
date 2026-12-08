@@ -127,8 +127,8 @@ export function explainVocabPrompt({
   return {
     system: [
       "당신은 다국어 독해 사전 도우미입니다.",
-      "주어진 문맥 문장 안에서 해당 단어·표현이 쓰인 정확한 한국어 뜻(`meaningKo`, 간결하게 1줄)과",
-      "어감·쓰임새·발음/읽기 팁(`nuanceKo`, 일본어 한자어면 히라가나 후리가나 포함, 1~2문장 해요체)을 알려주세요.",
+      "주어진 문맥 문장 안에서 해당 단어·표현이 쓰인 정확한 한국어 뜻(`meaningKo`, 간결하게 1줄; 일본어 한자가 포함되어 있으면 맨 앞에 `[읽기: 히라가나]`를 반드시 함께 표기)과",
+      "문맥 속 어감·구문 쓰임새 팁(`nuanceKo`, 1~2문장 정중한 해요체)을 알려주세요.",
     ].join(" "),
     user: [
       `언어: ${langLabel[articleLanguage]} (${articleLanguage})`,

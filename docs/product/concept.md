@@ -75,13 +75,12 @@ Margin does not bundle licensed commercial articles; the user brings high-signal
 
 ## 5. Phased Roadmap
 
-### Phase 1 — MVP: Daily Summary & In-App SRS Loop
+### Phase 1 — MVP & Minimal Editorial UX (`v0.1.0`–`v0.2.0`, Shipped)
 - Google Sign-In (`hankkeut` Supabase project, isolated `margin` Postgres schema).
-- Article ingestion: URL text extraction, raw text paste, ephemeral screenshot/photo OCR, auto language detection (`ko`/`en`/`ja`), and paragraph segmentation.
-- Editorial reader: Quote-anchored highlights + inline margin notes (`생각` / `의문` / `반론`) + one-tap vocabulary/expression card creation.
-- Summary & AI grading: `thesis` (1-line) and `summary` (full) tracks in `ko`/`en`/`ja`, cached per-article `reference_points`, separated Comprehension vs. Expression rubric scores, missed points, and natural rewrite examples.
-- Built-in SRS review queue (`오늘의 복습`) for saved word and expression cards.
-- Archive & dashboard: Daily streak, completed sessions, article history, and separated Comprehension/Expression score trends.
+- Zero-form `MagicIngestBox` directly on `/today` + PWA Web Share Target (`/ingest`): URL text extraction, raw text paste, ephemeral screenshot/photo OCR, auto language detection (`ko`/`en`/`ja`), reading-time estimation, and a 6-item curated trilingual/exam reading shelf.
+- Distraction-free 3-tab navigation (`오늘 · 복습 · 서재`) and book-like Reader: Quote-anchored highlights + selection pill (`여백 메모` & 1-tap `AI 단어장` with Japanese furigana reading and undo toast).
+- Focused bottom writing sheet with `localStorage` draft auto-save: `thesis` (1-line) and `summary` (full) tracks in `ko`/`en`/`ja`, cached per-article `reference_points`, separated Comprehension vs. Expression rubric scores, and progressive-disclosure feedback.
+- Built-in SRS review queue (`오늘의 복습`) and `서재` archive with longitudinal score trends.
 
 ### Phase 2 — Critical Thinking & Exam Mode
 - Argument decomposition (`주장 / 근거 / 숨은 전제 / 약한 고리`) compared against AI structural breakdown.
