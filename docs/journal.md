@@ -21,3 +21,9 @@
   - Created `margin` Gemini API key in Google AI Studio; paused at GitHub sudo-mode 2FA (`https://github.com/settings/installations/93033841`) to grant Vercel GitHub App access to `donghoon-dev/margin`.
   - Deployed `donghoon-dev/margin` to Vercel (`https://margin-mu-pink.vercel.app`, pinned to `icn1` Seoul) with `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, and `GEMINI_API_KEY`.
   - Added `https://margin-mu-pink.vercel.app/**` to `hankkeut` Supabase Auth Redirect URLs and verified live `/sign-in`, `/privacy`, and `/changelog` screens (`HTTP 200`, zero console errors).
+
+## 2026-12-08
+
+- Diagnosed and resolved production sample-article save failure (`글을 저장하지 못했어요`) on `https://margin-mu-pink.vercel.app`:
+  - Vercel runtime logs showed `[createArticleAction] Invalid schema: margin` (`HTTP 406` / `PGRST106` on `POST /rest/v1/articles`), while Supabase PostgREST logs showed the worker had loaded only `10 Relations` (`public` + `cadence`) despite Data API settings displaying `4 of 4 schemas exposed`.
+  - Confirmed SQL `NOTIFY pgrst, 'reload config'` does not reload platform-managed `db_schema` on Supabase; toggled `margin` off → Save → on → Save in Data API Settings to trigger a clean PostgREST restart (`SIGTERM`), confirming `Schema cache loaded 16 Relations, 24 Relationships` in `/logs/postgrest-logs`.

@@ -1,10 +1,10 @@
 # Project Status (`docs/status.md`)
 
-> Last updated: 2026-12-07
+> Last updated: 2026-12-08
 
 ## Current Summary
 
-- **Phase / Milestone**: **Phase 1 MVP (`v0.1.0`) Live in Production** (`https://margin-mu-pink.vercel.app`) — GitHub, Supabase `margin` schema, Google AI Studio key, Vercel Seoul (`icn1`) deployment, and Auth Redirect URLs all provisioned and verified.
+- **Phase / Milestone**: **Phase 1 MVP (`v0.1.0`) Live in Production** (`https://margin-mu-pink.vercel.app`) — GitHub, Supabase `margin` schema (PostgREST schema cache verified at 16 relations / 24 relationships), Google AI Studio key, Vercel Seoul (`icn1`) deployment, and Auth Redirect URLs all provisioned and verified.
 - **Service Name**: **`Margin`** (`margin`) — *"읽고, 적고, 내 것으로."*
 - **Production URL**: `https://margin-mu-pink.vercel.app`
 - **Repository**: `https://github.com/donghoon-dev/margin`
@@ -34,6 +34,7 @@
 
 ## Attempted Approaches & Dead Ends (Do Not Repeat)
 
+- **Supabase Data API `PGRST106: Invalid schema: margin` after initial schema exposure**: Adding `margin` under *Integrations → Data API → Settings → Exposed schemas* updated Supabase's control-plane `config/postgrest` (`db_schema = "public,graphql_public,cadence,margin"`), but the running PostgREST worker booted before propagation with only `10 Relations` (`public` + `cadence`), returning `HTTP 406` (`Invalid schema: margin`) on `/rest/v1/*`. Running `NOTIFY pgrst, 'reload config'; NOTIFY pgrst, 'reload schema';` in SQL Editor did **not** pick up the new schema because Supabase passes `db_schema` via PostgREST process config rather than `pg_db_role_setting`. Toggling `margin` off → Save → on → Save in Data API Settings restarted PostgREST (`SIGTERM`) and loaded all `16 Relations, 24 Relationships`. Always verify `/logs/postgrest-logs` relation count after exposing a new Postgres schema.
 - **`next/font/google` (`Gowun_Batang`) offline build failure**: `next/font/google` performs a build-time HTTP fetch to `fonts.googleapis.com`, causing `next build` to fail inside offline sandboxes or air-gapped CI. Loading `Gowun Batang` via `<link rel="stylesheet">` alongside Pretendard CDN in `src/app/layout.tsx` keeps offline and production builds 100% deterministic.
 - *Inherited from sibling project `staple`*:
   - Keep `"regions": ["icn1"]` in `vercel.json` so Vercel functions run in Seoul adjacent to Supabase.
