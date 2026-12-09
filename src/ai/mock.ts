@@ -1,6 +1,12 @@
-import { computeAxisScores, type GradingResult, type ReferencePoints } from "@/domain/schemas";
+import {
+  computeAxisScores,
+  type GradingResult,
+  type JapaneseStudy,
+  type ReferencePoints,
+} from "@/domain/schemas";
 import { detectLanguage } from "@/domain/text";
 import type {
+  AnalyzeJapaneseStudyInput,
   CombinedGradingOutput,
   ExplainVocabInput,
   ExtractOcrInput,
@@ -111,6 +117,42 @@ export class MockProvider implements MarginAIProvider {
     return {
       meaningKo: `'${term}' — 문맥상 핵심 개념을 가리키는 표현`,
       nuanceKo: "글의 논지를 전환하거나 강조할 때 자주 쓰이는 표현이에요.",
+    };
+  }
+
+  async analyzeJapaneseStudy({ paragraphs }: AnalyzeJapaneseStudyInput): Promise<JapaneseStudy> {
+    const sampleLine =
+      paragraphs[0]?.slice(0, 80) || "自分の言葉で理由を説明できるようになったとき、読書は血肉となる。";
+    return {
+      items: [
+        {
+          category: "grammar",
+          surface: "〜ば〜ほど",
+          reading: "〜ば〜ほど",
+          meaningKo: "~하면 할수록 (비례·심화)",
+          nuanceKo: "가정형과 ほど가 호응해 정도가 심화됨을 나타내는 N1 논설 필수 구문이에요.",
+          exampleJa: sampleLine,
+          exampleKo: "자신의 말로 설명할수록 독서는 진짜 실력이 된다.",
+        },
+        {
+          category: "expression",
+          surface: "血肉となる",
+          reading: "ちにくとなる",
+          meaningKo: "피와 살이 되다 (완전히 내 것이 되다)",
+          nuanceKo: "배운 지식이 완전히 소화되어 내면화될 때 쓰는 상용 관용구예요.",
+          exampleJa: "読書は初めてその人自身の血肉となるのである。",
+          exampleKo: "독서는 비로소 그 사람 자신의 피와 살이 되는 것이다.",
+        },
+        {
+          category: "word",
+          surface: "要旨",
+          reading: "ようし",
+          meaningKo: "요지, 핵심 내용",
+          nuanceKo: "글이나 발언의 중심 생각을 격식 있게 가리키는 한자어예요.",
+          exampleJa: "読み終えた直後に一文で要旨をまとめる。",
+          exampleKo: "다 읽은 직후 한 문장으로 요지를 정리한다.",
+        },
+      ],
     };
   }
 }

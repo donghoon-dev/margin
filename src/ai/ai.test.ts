@@ -5,6 +5,7 @@ import { MockProvider } from "./mock";
 import {
   parseGradingResult,
   parseGradingWithReference,
+  parseJapaneseStudy,
   parseOcrExtraction,
 } from "./output";
 import { extractArticleFromHtml, validatePublicHttpUrl } from "@/lib/extract-url";
@@ -102,6 +103,41 @@ describe("AI output parsers & MockProvider", () => {
     });
     expect(grade.comprehensionScore).toBeGreaterThan(0);
     expect(grade.rewrites[0].improved).toContain("Reading");
+
+    const jaStudy = await provider.analyzeJapaneseStudy({
+      title: "読書術",
+      paragraphs: ["優れた書き手の論理展開が自然であればあるほど錯覚しやすい。"],
+    });
+    expect(jaStudy.items.length).toBeGreaterThanOrEqual(3);
+  });
+
+  it("parses and deduplicates JLPT N1 study items", () => {
+    const parsed = parseJapaneseStudy(
+      JSON.stringify({
+        items: [
+          {
+            category: "grammar",
+            surface: "〜をもって",
+            reading: "〜をもって",
+            meaningKo: "~로써",
+            nuanceKo: "수단·방식을 격식 있게 나타내요.",
+            exampleJa: "本日をもって閉店いたします。",
+            exampleKo: "오늘로써 폐점합니다.",
+          },
+          {
+            category: "grammar",
+            surface: "〜をもって",
+            reading: "〜をもって",
+            meaningKo: "중복 항목",
+            nuanceKo: "중복 제거 확인용",
+            exampleJa: "本日をもって閉店いたします。",
+            exampleKo: "오늘로써 폐점합니다.",
+          },
+        ],
+      }),
+    );
+    expect(parsed.items).toHaveLength(1);
+    expect(parsed.items[0].category).toBe("grammar");
   });
 });
 

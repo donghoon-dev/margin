@@ -2,11 +2,14 @@ import { z } from "zod";
 import {
   computeAxisScores,
   GradingResultSchema,
+  JapaneseStudyCategorySchema,
+  JapaneseStudySchema,
   LanguageSchema,
   ReferencePointsSchema,
   RewriteSuggestionSchema,
   RubricBreakdownSchema,
   type GradingResult,
+  type JapaneseStudy,
   type ReferencePoints,
 } from "@/domain/schemas";
 import { deriveTitleFromText, detectLanguage } from "@/domain/text";
@@ -89,6 +92,37 @@ export const vocabExplanationJsonSchema = {
     nuanceKo: { type: "string" },
   },
   required: ["meaningKo", "nuanceKo"],
+};
+
+export const japaneseStudyJsonSchema = {
+  type: "object",
+  properties: {
+    items: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: {
+          category: { type: "string", enum: ["grammar", "expression", "word"] },
+          surface: { type: "string" },
+          reading: { type: "string" },
+          meaningKo: { type: "string" },
+          nuanceKo: { type: "string" },
+          exampleJa: { type: "string" },
+          exampleKo: { type: "string" },
+        },
+        required: [
+          "category",
+          "surface",
+          "reading",
+          "meaningKo",
+          "nuanceKo",
+          "exampleJa",
+          "exampleKo",
+        ],
+      },
+    },
+  },
+  required: ["items"],
 };
 
 function parseRawJson(raw: string): unknown {
@@ -255,4 +289,47 @@ export function parseVocabExplanation(raw: string): VocabExplanation {
     meaningKo: parsed.data.meaningKo.trim().slice(0, 240),
     nuanceKo: parsed.data.nuanceKo.trim().slice(0, 320),
   };
+}
+
+export function parseJapaneseStudy(raw: string): JapaneseStudy {
+  const json = parseRawJson(raw) as Record<string, unknown>;
+  if (!json || typeof json !== "object" || !Array.isArray(json.items)) {
+    throw new AIError("invalid_output", "Japanese study output is invalid");
+  }
+
+  const seen = new Set<string>();
+  const items = json.items
+    .map((entry) => {
+      if (!entry || typeof entry !== "object") return null;
+      const obj = entry as Record<string, unknown>;
+      const surface = typeof obj.surface === "string" ? obj.surface.trim().slice(0, 120) : "";
+      const meaningKo =
+        typeof obj.meaningKo === "string" ? obj.meaningKo.trim().slice(0, 200) : "";
+      const nuanceKo =
+        typeof obj.nuanceKo === "string" ? obj.nuanceKo.trim().slice(0, 320) : "";
+      const exampleJa =
+        typeof obj.exampleJa === "string" ? obj.exampleJa.trim().slice(0, 400) : "";
+      const exampleKo =
+        typeof obj.exampleKo === "string" ? obj.exampleKo.trim().slice(0, 400) : "";
+      if (!surface || !meaningKo || !exampleJa || seen.has(surface)) return null;
+      seen.add(surface);
+
+      return {
+        category: JapaneseStudyCategorySchema.catch("word").parse(obj.category),
+        surface,
+        reading: typeof obj.reading === "string" ? obj.reading.trim().slice(0, 120) : "",
+        meaningKo,
+        nuanceKo: nuanceKo || "상급 독해 지문에서 자주 쓰이는 핵심 표현이에요.",
+        exampleJa,
+        exampleKo: exampleKo || meaningKo,
+      };
+    })
+    .filter((x): x is NonNullable<typeof x> => x !== null)
+    .slice(0, 12);
+
+  const checked = JapaneseStudySchema.safeParse({ items });
+  if (!checked.success) {
+    throw new AIError("invalid_output", "Japanese study items failed validation");
+  }
+  return checked.data;
 }

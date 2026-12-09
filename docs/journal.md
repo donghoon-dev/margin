@@ -45,3 +45,7 @@
   - Eliminated 2-call sequential Gemini grading latency: embedded static `referencePoints` across all 6 curated readings, added Next.js `after()` background rubric pre-warming on article creation, added `gradeOutputWithReference` single-call fallback, tightened output token budgets, and switched `503` responses to immediate model fall-through (`12s` timeout).
   - Replaced modal `"채점 중…"` waiting with an immediate sheet-close + inline paper progress view showing the user's submitted sentence and live grading stage captions, plus one-tap inline retry on error.
   - Updated all mobile `<input>` and `<textarea>` elements to `16px` (`text-base sm:text-sm` / `sm:text-xs`) to stop iOS Safari auto-zoom when tapping `한 줄 핵심 적기` or `여백 메모`.
+- Shipped **`v0.5.0` JLPT N1 Grammar, Expression & Vocabulary Analyzer** for Japanese (`ja`) articles:
+  - Added `JapaneseStudySchema` and `formatJapaneseStudyCard` (`src/domain/japanese-study.ts`), pre-populating curated Japanese readings (`ja-margin-reading`, `ja-soseki-individual`) and persisting AI-generated `jaStudy` inside `margin.articles.reference_points` (`jsonb`) with zero database migration.
+  - Implemented `analyzeJapaneseStudy` in `GeminiProvider` and `MockProvider`, plus `analyzeJapaneseArticleAction` and deduplicated bulk/single `saveJapaneseStudyCardsAction`.
+  - Added a calm hairline N1 study section (`전체 · 문법 · 표현 · 어휘` tabs, `+ 단어장` with Undo toast, and `미저장 N개 모두 담기`) inside `ReaderWorkspace` strictly when `article.language === "ja"`.

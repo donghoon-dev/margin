@@ -4,6 +4,7 @@ import {
   type Language,
 } from "@/domain/schemas";
 import type {
+  AnalyzeJapaneseStudyInput,
   ExplainVocabInput,
   ExtractReferenceInput,
   GradeOutputInput,
@@ -197,6 +198,38 @@ export function explainVocabPrompt({
       `언어: ${langLabel[articleLanguage]} (${articleLanguage})`,
       `단어/표현: ${term}`,
       `문맥 문장: ${contextSentence}`,
+    ].join("\n"),
+  };
+}
+
+export function analyzeJapaneseStudyPrompt({
+  title,
+  paragraphs,
+}: AnalyzeJapaneseStudyInput): { system: string; user: string } {
+  return {
+    system: [
+      "당신은 JLPT N1 및 상급 일본어 논설·에세이 독해 전문 코치입니다.",
+      "주어진 일본어 본문에서 학습 가치가 높은 핵심 항목을 **총 6~8개** 엄선해 정리하세요:",
+      "1) `grammar` (2~3개): JLPT N1~N2 상급 문어·논설 문형, 호응 구문, 복합 조사/접속 표현 (표제어는 기본 문형 예: `〜ば〜ほど`, `〜をもって`, `〜ざるを得ない`).",
+      "2) `expression` (2~3개): 자주 쓰이는 고급 관용구, 연어(collocation), 복합동사 (기본형으로 표기).",
+      "3) `word` (2~3개): N1 수준 핵심 한자 어휘 또는 고급 부사.",
+      "원문에 직접 등장한 표현을 최우선으로 뽑되, 원문이 짧거나 평이하면 원문 핵심 문장을 N1 수준으로 심화할 수 있는 직결 표현을 일부 보충해도 좋습니다.",
+      "각 항목 작성 규칙 (간결하고 정확하게):",
+      "- `surface`: 일본어 표제어 또는 기본 문형.",
+      "- `reading`: 한자가 포함된 경우 반드시 전체 **히라가나 읽기**를 적고, 순수 히라가나 문형이면 그대로 적으세요.",
+      "- `meaningKo`: 명확한 한국어 뜻 (1줄, 간결하게).",
+      "- `nuanceKo`: 접속 형태·문체·어감·독해 포인트 해설 (1문장 이내, 정중한 한국어 해요체).",
+      "- `exampleJa`: 원문 발췌 문장(길면 핵심 절 위주로 정돈) 또는 자연스러운 N1 실전 예문 1문장 (단어장 복습 카드의 예문으로 바로 쓰입니다).",
+      "- `exampleKo`: `exampleJa`의 자연스러운 한국어 해석 1문장.",
+    ].join("\n"),
+    user: [
+      `제목: ${title}`,
+      "",
+      "[일본어 본문]",
+      paragraphs
+        .slice(0, 14)
+        .map((p, i) => `(${i + 1}) ${p}`)
+        .join("\n\n"),
     ].join("\n"),
   };
 }

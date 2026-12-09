@@ -36,6 +36,7 @@ A single article moves through up to six stages. **The daily minimum unit is Rea
    - Clean editorial reader segmented into numbered paragraphs.
    - Highlight passages and attach inline margin notes categorized as **Thought (`생각`)**, **Question (`의문`)**, or **Counterargument (`반론`)**, anchored by paragraph index + exact quote + short context prefix/suffix so typo edits never break highlights ([ADR 0005](../adr/0005-in-app-srs-and-quote-anchored-annotations.md)).
    - Select unfamiliar words or strong expressions directly in the reader to save as in-app SRS cards with their source sentence.
+   - On **Japanese (`ja`) articles**, run a 1-tap **JLPT N1 Study Breakdown (`N1 문법 · 상용 표현 · 어휘 분석`)** that extracts advanced literary/expository grammar patterns, high-frequency collocations, and N1 kanji vocabulary (with hiragana readings, Korean explanations, and bilingual example sentences), cached inside `margin.articles.reference_points.jaStudy` and savable individually or in bulk into `margin.cards`.
 3. **Output (`출력`)**:
    - Write in Korean (`ko`) across two tracks ([ADR 0004](../adr/0004-ai-grading-cached-rubric-and-ocr.md), [ADR 0006](../adr/0006-korean-only-writing-and-single-call-grading.md)):
      - **`한 줄 핵심` (`thesis`)**: Busy-day minimum unit (1 sentence capturing the author's central claim).

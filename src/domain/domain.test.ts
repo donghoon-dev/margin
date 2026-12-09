@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { buildQuoteAnchor, resolveQuoteRange, segmentParagraphHighlights } from "./anchors";
 import { CURATED_READINGS, getCuratedReadingMeta } from "./curated-readings";
+import { formatJapaneseStudyCard } from "./japanese-study";
 import { computeAxisScores } from "./schemas";
+import { mapArticleRow } from "@/server/rows";
 import { previewIntervalsKo, scheduleCardReview } from "./srs";
 import { computeStudyStreak, summarizeTrackTrend } from "./stats";
 import {
@@ -73,7 +75,70 @@ describe("text utilities", () => {
       expect(item.referencePoints.centralThesis.length).toBeGreaterThan(10);
       expect(item.referencePoints.keyPoints.length).toBeGreaterThanOrEqual(2);
       expect(item.referencePoints.modelSummary.length).toBeGreaterThan(20);
+      if (item.language === "ja") {
+        expect(item.japaneseStudy?.items.length).toBeGreaterThanOrEqual(6);
+      }
     }
+  });
+
+  it("formats JLPT N1 study items into SRS cards and maps jsonb jaStudy safely", () => {
+    const kanjiWordCard = formatJapaneseStudyCard({
+      category: "word",
+      surface: "立脚地",
+      reading: "りっきゃくち",
+      meaningKo: "입각지, 사상적 기반",
+      nuanceKo: "판단의 근본 토대를 뜻하는 N1 한자어예요.",
+      exampleJa: "自己本位という立脚地を築く。",
+      exampleKo: "자기본위라는 입각지를 구축한다.",
+    });
+    expect(kanjiWordCard.cardType).toBe("word");
+    expect(kanjiWordCard.frontText).toBe("立脚地");
+    expect(kanjiWordCard.contextSentence).toBe("自己本位という立脚地を築く。");
+    expect(kanjiWordCard.backText).toContain("[읽기: りっきゃくち]");
+    expect(kanjiWordCard.backText).toContain("예문 해석: 자기본위라는 입각지를 구축한다.");
+
+    const grammarCard = formatJapaneseStudyCard({
+      category: "grammar",
+      surface: "〜ば〜ほど",
+      reading: "〜ば〜ほど",
+      meaningKo: "~하면 할수록",
+      nuanceKo: "비례·심화를 나타내는 구문이에요.",
+      exampleJa: "読めば読むほど面白い。",
+      exampleKo: "읽으면 읽을수록 재미있다.",
+    });
+    expect(grammarCard.cardType).toBe("expression");
+    expect(grammarCard.backText).not.toContain("[읽기:");
+
+    // Verify mapArticleRow handles jaStudy before referencePoints finishes pre-warming
+    const jaOnlyArticle = mapArticleRow({
+      id: "art-1",
+      user_id: "user-1",
+      title: "テスト",
+      source_type: "paste",
+      language: "ja",
+      paragraphs: ["テスト段落"],
+      tags: [],
+      reference_points: {
+        jaStudy: {
+          items: [
+            {
+              category: "grammar",
+              surface: "〜をもって",
+              reading: "〜をもって",
+              meaningKo: "~로써",
+              nuanceKo: "격식 있는 수단 표현이에요.",
+              exampleJa: "書面をもって通知する。",
+              exampleKo: "서면으로써 통지한다.",
+            },
+          ],
+        },
+      },
+      created_at: "2026-12-09T00:00:00Z",
+      updated_at: "2026-12-09T00:00:00Z",
+    });
+    expect(jaOnlyArticle.referencePoints).toBeNull();
+    expect(jaOnlyArticle.japaneseStudy?.items).toHaveLength(1);
+    expect(jaOnlyArticle.japaneseStudy?.items[0].surface).toBe("〜をもって");
   });
 });
 

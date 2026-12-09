@@ -2,9 +2,11 @@ import "server-only";
 import {
   gradingResultJsonSchema,
   gradingWithReferenceJsonSchema,
+  japaneseStudyJsonSchema,
   ocrExtractionJsonSchema,
   parseGradingResult,
   parseGradingWithReference,
+  parseJapaneseStudy,
   parseOcrExtraction,
   parseReferencePoints,
   parseVocabExplanation,
@@ -12,6 +14,7 @@ import {
   vocabExplanationJsonSchema,
 } from "./output";
 import {
+  analyzeJapaneseStudyPrompt,
   explainVocabPrompt,
   extractReferencePrompt,
   gradeOutputPrompt,
@@ -21,6 +24,7 @@ import {
 import {
   AIError,
   type AIImage,
+  type AnalyzeJapaneseStudyInput,
   type ExplainVocabInput,
   type ExtractOcrInput,
   type ExtractReferenceInput,
@@ -103,6 +107,15 @@ export class GeminiProvider implements MarginAIProvider {
     const { system, user } = explainVocabPrompt(input);
     const text = await this.generate(system, user, undefined, vocabExplanationJsonSchema);
     return parseVocabExplanation(text);
+  }
+
+  async analyzeJapaneseStudy(input: AnalyzeJapaneseStudyInput) {
+    if (input.paragraphs.length === 0) {
+      throw new AIError("invalid_input", "분석할 일본어 본문이 비어 있어요.");
+    }
+    const { system, user } = analyzeJapaneseStudyPrompt(input);
+    const text = await this.generate(system, user, undefined, japaneseStudyJsonSchema);
+    return parseJapaneseStudy(text);
   }
 
   private async generate(

@@ -64,6 +64,7 @@ export function SampleArticleButtons({
           tags: item.tags,
           examCommentary: item.examCommentary,
           referencePoints: item.referencePoints,
+          japaneseStudy: item.japaneseStudy,
         });
         if (!res.ok) {
           setError(res.error);

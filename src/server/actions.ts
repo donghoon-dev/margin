@@ -3,9 +3,13 @@
 import { revalidatePath } from "next/cache";
 import { after } from "next/server";
 import { getAIProvider, toKoreanAIErrorMessage } from "@/ai";
+import { CURATED_READINGS } from "@/domain/curated-readings";
+import { formatJapaneseStudyCard } from "@/domain/japanese-study";
 import {
   AnnotationKindSchema,
   CardTypeSchema,
+  JapaneseStudyItemSchema,
+  JapaneseStudySchema,
   LanguageSchema,
   OutputTypeSchema,
   ReferencePointsSchema,
@@ -13,6 +17,8 @@ import {
   type Annotation,
   type AnnotationKind,
   type CardType,
+  type JapaneseStudy,
+  type JapaneseStudyItem,
   type Language,
   type OutputType,
   type OutputWithFeedback,
@@ -74,6 +80,12 @@ export async function extractOcrAction(input: {
   }
 }
 
+function toRawObject(val: unknown): Record<string, unknown> {
+  return val && typeof val === "object" && !Array.isArray(val)
+    ? (val as Record<string, unknown>)
+    : {};
+}
+
 export async function createArticleAction(input: {
   title?: string;
   sourceType: SourceType;
@@ -84,6 +96,7 @@ export async function createArticleAction(input: {
   tags?: string[];
   examCommentary?: string;
   referencePoints?: ReferencePoints | null;
+  japaneseStudy?: JapaneseStudy | null;
 }): Promise<ActionResult<{ articleId: string }>> {
   const user = await requireUser();
   const paragraphs = splitParagraphs(input.rawText);
@@ -117,6 +130,22 @@ export async function createArticleAction(input: {
     };
   }
 
+  let japaneseStudy: JapaneseStudy | null = null;
+  if (input.japaneseStudy) {
+    const parsedJa = JapaneseStudySchema.safeParse(input.japaneseStudy);
+    if (parsedJa.success) {
+      japaneseStudy = parsedJa.data;
+    }
+  }
+
+  const initialReferenceJson =
+    referencePoints || japaneseStudy
+      ? {
+          ...(referencePoints ?? {}),
+          ...(japaneseStudy ? { jaStudy: japaneseStudy } : {}),
+        }
+      : null;
+
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("articles")
@@ -129,7 +158,7 @@ export async function createArticleAction(input: {
       language,
       paragraphs,
       tags,
-      reference_points: referencePoints,
+      reference_points: initialReferenceJson,
     })
     .select("id")
     .single();
@@ -151,14 +180,22 @@ export async function createArticleAction(input: {
           language,
           paragraphs,
         });
+        const { data: current } = await supabase
+          .from("articles")
+          .select("reference_points")
+          .eq("id", articleId)
+          .maybeSingle();
+        const existingObj = toRawObject(current?.reference_points);
+        if (ReferencePointsSchema.safeParse(existingObj).success) {
+          return;
+        }
         await supabase
           .from("articles")
           .update({
-            reference_points: extractedRef,
+            reference_points: { ...existingObj, ...extractedRef },
             updated_at: new Date().toISOString(),
           })
-          .eq("id", articleId)
-          .is("reference_points", null);
+          .eq("id", articleId);
       } catch (err) {
         console.warn("[after:prewarmReferencePoints]", err instanceof Error ? err.message : err);
       }
@@ -599,7 +636,10 @@ export async function submitOutputAndGradeAction(input: {
         ? supabase
             .from("articles")
             .update({
-              reference_points: referencePoints,
+              reference_points: {
+                ...toRawObject(articleRes.data.reference_points),
+                ...referencePoints,
+              },
               updated_at: new Date().toISOString(),
             })
             .eq("id", article.id)
@@ -665,4 +705,136 @@ export async function submitOutputAndGradeAction(input: {
     console.error("[submitOutputAndGradeAction]", err);
     return { ok: false, error: toKoreanAIErrorMessage(err) };
   }
+}
+
+export async function analyzeJapaneseArticleAction(input: {
+  articleId: string;
+  force?: boolean;
+}): Promise<ActionResult<JapaneseStudy>> {
+  await requireUser();
+  const supabase = await createClient();
+
+  const { data: row, error: fetchErr } = await supabase
+    .from("articles")
+    .select("*")
+    .eq("id", input.articleId)
+    .single();
+
+  if (fetchErr || !row) {
+    return { ok: false, error: "원문 글을 찾지 못했어요." };
+  }
+
+  const article = mapArticleRow(row);
+  if (article.language !== "ja") {
+    return { ok: false, error: "일본어 글에서만 N1 문법·표현 분석을 사용할 수 있어요." };
+  }
+
+  if (!input.force && article.japaneseStudy) {
+    return { ok: true, data: article.japaneseStudy };
+  }
+
+  const existingObj = toRawObject(row.reference_points);
+  const curatedMatch = !input.force
+    ? CURATED_READINGS.find((c) => c.language === "ja" && c.title === article.title && c.japaneseStudy)
+    : undefined;
+
+  try {
+    const study = curatedMatch?.japaneseStudy
+      ? curatedMatch.japaneseStudy
+      : await getAIProvider().analyzeJapaneseStudy({
+          title: article.title,
+          paragraphs: article.paragraphs,
+        });
+
+    await supabase
+      .from("articles")
+      .update({
+        reference_points: {
+          ...existingObj,
+          jaStudy: study,
+        },
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", article.id);
+
+    revalidatePath(`/articles/${article.id}`);
+    return { ok: true, data: study };
+  } catch (err) {
+    console.error("[analyzeJapaneseArticleAction]", err);
+    return { ok: false, error: toKoreanAIErrorMessage(err) };
+  }
+}
+
+export async function saveJapaneseStudyCardsAction(input: {
+  articleId: string;
+  items: JapaneseStudyItem[];
+}): Promise<ActionResult<{ addedCards: SrsCard[]; skippedCount: number }>> {
+  const user = await requireUser();
+  const validItems = (input.items ?? [])
+    .map((item) => JapaneseStudyItemSchema.safeParse(item))
+    .filter((r) => r.success)
+    .map((r) => r.data)
+    .slice(0, 12);
+
+  if (validItems.length === 0) {
+    return { ok: false, error: "단어장에 추가할 항목이 없어요." };
+  }
+
+  const supabase = await createClient();
+  const { data: existingRows } = await supabase
+    .from("cards")
+    .select("front_text")
+    .eq("language", "ja");
+
+  const existingFronts = new Set(
+    (existingRows ?? []).map((r) => String(r.front_text ?? "").trim()),
+  );
+
+  const dueIso = new Date().toISOString();
+  const toInsert = [];
+  let skippedCount = 0;
+
+  for (const item of validItems) {
+    const draft = formatJapaneseStudyCard(item);
+    if (!draft.frontText || existingFronts.has(draft.frontText)) {
+      skippedCount += 1;
+      continue;
+    }
+    existingFronts.add(draft.frontText);
+    toInsert.push({
+      user_id: user.id,
+      article_id: input.articleId,
+      card_type: draft.cardType,
+      language: draft.language,
+      front_text: draft.frontText,
+      back_text: draft.backText,
+      context_sentence: draft.contextSentence,
+      due_at: dueIso,
+    });
+  }
+
+  if (toInsert.length === 0) {
+    return { ok: true, data: { addedCards: [], skippedCount } };
+  }
+
+  const { data, error } = await supabase
+    .from("cards")
+    .insert(toInsert)
+    .select("*");
+
+  if (error || !data) {
+    console.error("[saveJapaneseStudyCardsAction]", error?.message);
+    return { ok: false, error: "단어장에 카드를 저장하지 못했어요." };
+  }
+
+  revalidatePath(`/articles/${input.articleId}`);
+  revalidatePath("/review");
+  revalidatePath("/today");
+  return {
+    ok: true,
+    data: {
+      addedCards: data.map(mapCardRow),
+      skippedCount,
+    },
+  };
 }

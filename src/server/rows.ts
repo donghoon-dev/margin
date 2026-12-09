@@ -1,6 +1,7 @@
 import {
   AnnotationKindSchema,
   CardTypeSchema,
+  JapaneseStudySchema,
   LanguageSchema,
   OutputTypeSchema,
   ReferencePointsSchema,
@@ -18,9 +19,13 @@ import {
 export function mapArticleRow(row: Record<string, any>): Article {
   const rawParagraphs = Array.isArray(row.paragraphs) ? row.paragraphs : [];
   const paragraphs = rawParagraphs.filter((p): p is string => typeof p === "string");
-  const refParsed = row.reference_points
-    ? ReferencePointsSchema.safeParse(row.reference_points)
-    : null;
+  const rawRef =
+    row.reference_points && typeof row.reference_points === "object" && !Array.isArray(row.reference_points)
+      ? (row.reference_points as Record<string, unknown>)
+      : null;
+  const refParsed = rawRef ? ReferencePointsSchema.safeParse(rawRef) : null;
+  const jaStudyParsed =
+    rawRef && rawRef.jaStudy ? JapaneseStudySchema.safeParse(rawRef.jaStudy) : null;
 
   return {
     id: String(row.id),
@@ -33,6 +38,7 @@ export function mapArticleRow(row: Record<string, any>): Article {
     paragraphs,
     tags: Array.isArray(row.tags) ? row.tags.filter((t): t is string => typeof t === "string") : [],
     referencePoints: refParsed?.success ? refParsed.data : null,
+    japaneseStudy: jaStudyParsed?.success ? jaStudyParsed.data : null,
     archivedAt: typeof row.archived_at === "string" ? row.archived_at : null,
     createdAt: String(row.created_at),
     updatedAt: String(row.updated_at),

@@ -6,12 +6,12 @@ Implements [ADR 0004](../adr/0004-ai-grading-cached-rubric-and-ocr.md) and [ADR 
 
 | File | Role |
 | --- | --- |
-| `provider.ts` | `MarginAIProvider` interface (`extractOcrText`, `extractReferencePoints`, `gradeOutput`, `gradeOutputWithReference`, `explainVocabulary`), `AIImage`, typed `AIError`, and Korean UI error mapper (`toKoreanAIErrorMessage`) |
+| `provider.ts` | `MarginAIProvider` interface (`extractOcrText`, `extractReferencePoints`, `gradeOutput`, `gradeOutputWithReference`, `explainVocabulary`, `analyzeJapaneseStudy`), `AIImage`, typed `AIError`, and Korean UI error mapper (`toKoreanAIErrorMessage`) |
 | `index.ts` | `getAIProvider()` factory and `isMockAIEnabled()` helper |
 | `gemini.ts` | Gemini REST adapter (`responseMimeType: "application/json"`, `responseJsonSchema`, model fallback list, 600ms retry on 429, immediate fall-through on 503, 12s timeout, token usage logging) |
 | `mock.ts` | Deterministic offline `MockProvider` enabling full development and unit testing without network or API keys |
-| `prompts.ts` | System and user prompts enforcing concise single-call or cached-rubric dual-axis grading (Comprehension vs. Korean Expression clarity) and Korean coaching explanations (`해요체`) |
-| `output.ts` | Lean constrained JSON schemas (`gradingResultJsonSchema`, `gradingWithReferenceJsonSchema`) + strict Zod validators computing deterministic 0–100 axis scores from 1–5 rubric items |
+| `prompts.ts` | System and user prompts enforcing concise single-call or cached-rubric dual-axis grading (Comprehension vs. Korean Expression clarity), Korean coaching explanations (`해요체`), and JLPT N1 grammar/collocation/vocabulary study extraction |
+| `output.ts` | Lean constrained JSON schemas (`gradingResultJsonSchema`, `gradingWithReferenceJsonSchema`, `japaneseStudyJsonSchema`) + strict Zod validators computing deterministic 0–100 axis scores from 1–5 rubric items |
 
 ## Provider Selection (`env`)
 

@@ -11,11 +11,15 @@ import {
 } from "@/domain/anchors";
 import {
   ANNOTATION_KIND_LABELS_KO,
+  JAPANESE_STUDY_CATEGORY_LABELS_KO,
   LANGUAGE_LABELS_KO,
   OUTPUT_TYPE_LABELS_KO,
   type Annotation,
   type AnnotationKind,
   type Article,
+  type JapaneseStudy,
+  type JapaneseStudyCategory,
+  type JapaneseStudyItem,
   type OutputType,
   type OutputWithFeedback,
   type SrsCard,
@@ -23,10 +27,12 @@ import {
 import { estimateReadingMinutes, extractContextSentence } from "@/domain/text";
 import {
   addAnnotationAction,
+  analyzeJapaneseArticleAction,
   deleteAnnotationAction,
   deleteArticleAction,
   deleteCardAction,
   quickCreateVocabCardAction,
+  saveJapaneseStudyCardsAction,
   submitOutputAndGradeAction,
   updateParagraphAction,
 } from "@/server/actions";
@@ -83,6 +89,7 @@ export function ReaderWorkspace({
   const router = useRouter();
   const paragraphRefs = useRef<(HTMLParagraphElement | null)[]>([]);
   const feedbackRef = useRef<HTMLElement | null>(null);
+  const jaStudyRef = useRef<HTMLElement | null>(null);
 
   const [article, setArticle] = useState(initialArticle);
   const [annotations, setAnnotations] = useState(initialAnnotations);
@@ -116,9 +123,20 @@ export function ReaderWorkspace({
   const [showCards, setShowCards] = useState(false);
   const [showRubricDetails, setShowRubricDetails] = useState(false);
 
+  // JLPT N1 study note state (Japanese articles only)
+  const [japaneseStudy, setJapaneseStudy] = useState<JapaneseStudy | null>(
+    initialArticle.japaneseStudy ?? null,
+  );
+  const [showJaStudy, setShowJaStudy] = useState(false);
+  const [analyzingJa, setAnalyzingJa] = useState(false);
+  const [jaFilter, setJaFilter] = useState<"all" | JapaneseStudyCategory>("all");
+  const [jaError, setJaError] = useState<string | null>(null);
+  const [savingStudyKey, setSavingStudyKey] = useState<string | null>(null);
+  const [savingAllStudy, setSavingAllStudy] = useState(false);
+
   // Fixed floating toast (zero layout shift)
   const [cardToast, setCardToast] = useState<{
-    cardId: string;
+    cardId: string | null;
     term: string;
     meaning: string;
   } | null>(null);
@@ -257,12 +275,93 @@ export function ReaderWorkspace({
   }
 
   async function handleUndoToastCard() {
-    if (!cardToast) return;
+    if (!cardToast || !cardToast.cardId) return;
     const targetId = cardToast.cardId;
     setCardToast(null);
     const res = await deleteCardAction(targetId);
     if (res.ok) {
       setCards((prev) => prev.filter((c) => c.id !== targetId));
+    }
+  }
+
+  async function handleAnalyzeJapanese(opts?: { scroll?: boolean; force?: boolean }) {
+    if (article.language !== "ja" || analyzingJa) return;
+    setJaError(null);
+    setShowJaStudy(true);
+
+    if (opts?.scroll) {
+      setTimeout(() => {
+        jaStudyRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+      }, 60);
+    }
+
+    if (japaneseStudy && !opts?.force) {
+      return;
+    }
+
+    setAnalyzingJa(true);
+    const res = await analyzeJapaneseArticleAction({
+      articleId: article.id,
+      force: opts?.force,
+    });
+    setAnalyzingJa(false);
+
+    if (!res.ok) {
+      setJaError(res.error);
+      return;
+    }
+    setJapaneseStudy(res.data);
+    setJaFilter("all");
+  }
+
+  async function handleAddSingleStudyItem(item: JapaneseStudyItem) {
+    if (savingStudyKey || savingAllStudy) return;
+    setSavingStudyKey(item.surface);
+    setJaError(null);
+    const res = await saveJapaneseStudyCardsAction({
+      articleId: article.id,
+      items: [item],
+    });
+    setSavingStudyKey(null);
+
+    if (!res.ok) {
+      setJaError(res.error);
+      return;
+    }
+
+    const added = res.data.addedCards[0];
+    if (added) {
+      setCards((prev) => [added, ...prev]);
+      setCardToast({
+        cardId: added.id,
+        term: added.frontText,
+        meaning: item.meaningKo,
+      });
+    }
+  }
+
+  async function handleAddAllUnsavedStudyItems(unsaved: JapaneseStudyItem[]) {
+    if (unsaved.length === 0 || savingAllStudy || savingStudyKey) return;
+    setSavingAllStudy(true);
+    setJaError(null);
+    const res = await saveJapaneseStudyCardsAction({
+      articleId: article.id,
+      items: unsaved,
+    });
+    setSavingAllStudy(false);
+
+    if (!res.ok) {
+      setJaError(res.error);
+      return;
+    }
+
+    if (res.data.addedCards.length > 0) {
+      setCards((prev) => [...res.data.addedCards, ...prev]);
+      setCardToast({
+        cardId: null,
+        term: `N1 표현 ${res.data.addedCards.length}개`,
+        meaning: "예문과 함께 단어장에 담았어요",
+      });
     }
   }
 
@@ -390,6 +489,14 @@ export function ReaderWorkspace({
     Boolean(topRewrite) &&
     topRewrite!.improved.trim() !== (latestOutput?.content ?? "").trim();
 
+  const savedCardFronts = new Set(cards.map((c) => c.frontText.trim()));
+  const unsavedJaItems = (japaneseStudy?.items ?? []).filter(
+    (it) => !savedCardFronts.has(it.surface.trim()),
+  );
+  const filteredJaItems = (japaneseStudy?.items ?? []).filter(
+    (it) => jaFilter === "all" || it.category === jaFilter,
+  );
+
   return (
     <div className="space-y-8 pb-28">
       {/* Fixed Floating Vocab Toast (Zero layout shift) */}
@@ -402,13 +509,22 @@ export function ReaderWorkspace({
             <span className="font-serif font-bold text-foreground">{cardToast.term}</span>
             <span className="ml-1.5 text-muted">{cardToast.meaning}</span>
           </div>
-          <button
-            type="button"
-            onClick={handleUndoToastCard}
-            className="shrink-0 text-muted underline underline-offset-4 hover:text-bad"
-          >
-            취소
-          </button>
+          {cardToast.cardId ? (
+            <button
+              type="button"
+              onClick={handleUndoToastCard}
+              className="shrink-0 text-muted underline underline-offset-4 hover:text-bad"
+            >
+              취소
+            </button>
+          ) : (
+            <Link
+              href="/review"
+              className="shrink-0 font-semibold text-accent underline underline-offset-4"
+            >
+              복습 →
+            </Link>
+          )}
         </div>
       )}
 
@@ -498,28 +614,40 @@ export function ReaderWorkspace({
 
       {/* Editorial Header Directly on Paper */}
       <header className="space-y-2 border-b border-border/70 pb-5">
-        <div className="flex flex-wrap items-center gap-2 text-xs text-muted">
-          <span>{LANGUAGE_LABELS_KO[article.language]}</span>
-          <span>·</span>
-          <span>약 {readingMinutes}분</span>
-          {article.sourceLabel && (
-            <>
-              <span>·</span>
-              <span>{article.sourceLabel}</span>
-            </>
-          )}
-          {article.sourceUrl && (
-            <>
-              <span>·</span>
-              <a
-                href={article.sourceUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="text-accent underline underline-offset-4"
-              >
-                원문 ↗
-              </a>
-            </>
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
+          <div className="flex flex-wrap items-center gap-2">
+            <span>{LANGUAGE_LABELS_KO[article.language]}</span>
+            <span>·</span>
+            <span>약 {readingMinutes}분</span>
+            {article.sourceLabel && (
+              <>
+                <span>·</span>
+                <span>{article.sourceLabel}</span>
+              </>
+            )}
+            {article.sourceUrl && (
+              <>
+                <span>·</span>
+                <a
+                  href={article.sourceUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="text-accent underline underline-offset-4"
+                >
+                  원문 ↗
+                </a>
+              </>
+            )}
+          </div>
+
+          {article.language === "ja" && (
+            <button
+              type="button"
+              onClick={() => void handleAnalyzeJapanese({ scroll: true })}
+              className="shrink-0 font-semibold text-accent hover:underline underline-offset-4"
+            >
+              {analyzingJa ? "N1 분석 중…" : "N1 문법·표현 분석 ↓"}
+            </button>
           )}
         </div>
 
@@ -706,6 +834,170 @@ export function ReaderWorkspace({
 
         {inlineError && <p className="text-xs text-bad">{inlineError}</p>}
       </article>
+
+      {/* JLPT N1 Grammar, Expressions & Vocabulary Study Section (Japanese articles only) */}
+      {article.language === "ja" && (
+        <section
+          ref={jaStudyRef}
+          className="border-t border-border/70 pt-4 text-xs"
+        >
+          {!showJaStudy && !analyzingJa ? (
+            <div className="flex items-center justify-between gap-3">
+              <button
+                type="button"
+                onClick={() => void handleAnalyzeJapanese()}
+                className="font-medium text-foreground hover:text-accent"
+              >
+                {japaneseStudy
+                  ? `JLPT N1 문법 · 표현 · 어휘 ${japaneseStudy.items.length}개 · 보기`
+                  : "JLPT N1 문법 · 상용 표현 · 어휘 분석하기"}
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleAnalyzeJapanese()}
+                className="shrink-0 font-semibold text-accent hover:underline underline-offset-4"
+              >
+                {japaneseStudy ? "펼치기" : "분석하기 →"}
+              </button>
+            </div>
+          ) : analyzingJa ? (
+            <div role="status" aria-live="polite" className="space-y-3 py-1">
+              <div className="flex items-center gap-2 font-medium text-accent">
+                <span className="inline-block h-2 w-2 animate-pulse rounded-full bg-accent" />
+                <span>JLPT N1 수준 핵심 문법과 상용 표현·어휘를 정리하고 있어요…</span>
+              </div>
+              <div className="space-y-2">
+                <div className="h-3 w-4/5 animate-pulse rounded bg-border/70" />
+                <div className="h-3 w-3/5 animate-pulse rounded bg-border/50" />
+              </div>
+            </div>
+          ) : (
+            <div className="space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-3">
+                  <span className="font-semibold text-foreground">
+                    JLPT N1 문법 · 표현 · 어휘
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setShowJaStudy(false)}
+                    className="text-muted hover:text-foreground"
+                  >
+                    접기
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void handleAnalyzeJapanese({ force: true })}
+                    className="text-muted hover:text-foreground"
+                  >
+                    다시 분석
+                  </button>
+                </div>
+
+                {japaneseStudy &&
+                  (unsavedJaItems.length > 0 ? (
+                    <button
+                      type="button"
+                      disabled={savingAllStudy || Boolean(savingStudyKey)}
+                      onClick={() => void handleAddAllUnsavedStudyItems(unsavedJaItems)}
+                      className="font-semibold text-accent underline underline-offset-4 disabled:opacity-50"
+                    >
+                      {savingAllStudy
+                        ? "단어장에 담는 중…"
+                        : `미저장 ${unsavedJaItems.length}개 모두 담기`}
+                    </button>
+                  ) : (
+                    <span className="text-muted">모두 단어장에 담김 ✓</span>
+                  ))}
+              </div>
+
+              {jaError && <p className="text-bad">{jaError}</p>}
+
+              {japaneseStudy && (
+                <>
+                  <div className="flex flex-wrap items-center gap-3.5 border-b border-border/60 pb-2.5">
+                    {(["all", "grammar", "expression", "word"] as const).map((cat) => {
+                      const count =
+                        cat === "all"
+                          ? japaneseStudy.items.length
+                          : japaneseStudy.items.filter((i) => i.category === cat).length;
+                      if (cat !== "all" && count === 0) return null;
+                      const label =
+                        cat === "all" ? "전체" : JAPANESE_STUDY_CATEGORY_LABELS_KO[cat];
+                      return (
+                        <button
+                          key={cat}
+                          type="button"
+                          onClick={() => setJaFilter(cat)}
+                          className={
+                            jaFilter === cat
+                              ? "font-semibold text-foreground underline underline-offset-6"
+                              : "text-muted hover:text-foreground"
+                          }
+                        >
+                          {label} {count}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <ul className="divide-y divide-border/60">
+                    {filteredJaItems.map((item) => {
+                      const alreadySaved = savedCardFronts.has(item.surface.trim());
+                      const isSavingThis = savingStudyKey === item.surface;
+                      const showReading =
+                        Boolean(item.reading) && item.reading.trim() !== item.surface.trim();
+
+                      return (
+                        <li key={item.surface} className="space-y-1.5 py-3.5">
+                          <div className="flex items-baseline justify-between gap-3">
+                            <div className="flex min-w-0 flex-wrap items-baseline gap-2">
+                              <span className="shrink-0 text-[11px] font-semibold text-accent">
+                                {JAPANESE_STUDY_CATEGORY_LABELS_KO[item.category]}
+                              </span>
+                              <span className="font-serif text-base font-bold text-foreground">
+                                {item.surface}
+                              </span>
+                              {showReading && (
+                                <span className="text-xs text-muted">{item.reading}</span>
+                              )}
+                            </div>
+
+                            {alreadySaved ? (
+                              <span className="shrink-0 text-[11px] text-muted">담김 ✓</span>
+                            ) : (
+                              <button
+                                type="button"
+                                disabled={isSavingThis || savingAllStudy}
+                                onClick={() => void handleAddSingleStudyItem(item)}
+                                className="shrink-0 font-semibold text-accent hover:underline underline-offset-4 disabled:opacity-50"
+                              >
+                                {isSavingThis ? "저장 중…" : "+ 단어장"}
+                              </button>
+                            )}
+                          </div>
+
+                          <p className="font-medium text-foreground">{item.meaningKo}</p>
+                          <p className="leading-relaxed text-muted">{item.nuanceKo}</p>
+
+                          <div className="mt-1 space-y-0.5 border-l-2 border-border pl-3">
+                            <p className="font-serif leading-relaxed text-foreground">
+                              {item.exampleJa}
+                            </p>
+                            <p className="text-[11px] leading-relaxed text-muted">
+                              {item.exampleKo}
+                            </p>
+                          </div>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </>
+              )}
+            </div>
+          )}
+        </section>
+      )}
 
       {/* Quiet Hairline Vocab List (Reactive toggle label, zero heavy box) */}
       {cards.length > 0 && (

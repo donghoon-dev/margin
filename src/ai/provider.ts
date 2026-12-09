@@ -1,6 +1,7 @@
 import type {
   AnnotationKind,
   GradingResult,
+  JapaneseStudy,
   Language,
   OutputType,
   ReferencePoints,
@@ -99,6 +100,11 @@ export interface VocabExplanation {
   nuanceKo: string;
 }
 
+export interface AnalyzeJapaneseStudyInput {
+  title: string;
+  paragraphs: readonly string[];
+}
+
 export interface MarginAIProvider {
   readonly name: string;
   extractOcrText(input: ExtractOcrInput): Promise<OcrExtraction>;
@@ -106,4 +112,5 @@ export interface MarginAIProvider {
   gradeOutput(input: GradeOutputInput): Promise<GradingResult>;
   gradeOutputWithReference(input: GradeWithReferenceInput): Promise<CombinedGradingOutput>;
   explainVocabulary(input: ExplainVocabInput): Promise<VocabExplanation>;
+  analyzeJapaneseStudy(input: AnalyzeJapaneseStudyInput): Promise<JapaneseStudy>;
 }

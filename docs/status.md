@@ -4,14 +4,17 @@
 
 ## Current Summary
 
-- **Phase / Milestone**: **Phase 1.6 Fast Single-Call Grading & Mobile Flow Polish (`v0.4.0`)** — Eliminated 2-call sequential Gemini grading bottleneck (pre-populated `referencePoints` on all 6 curated readings, `after()` background rubric pre-warming on custom articles, and single-call `gradeOutputWithReference` fallback), simplified writing strictly to Korean (`ko`), replaced modal `"채점 중…"` waiting with immediate inline paper progress, fixed curated reading re-open navigation/lock bugs, and set all mobile inputs to `16px` (`text-base`) to prevent iOS Safari auto-zoom.
+- **Phase / Milestone**: **Phase 1.7 JLPT N1 Study Analyzer & SRS Export (`v0.5.0`)** — Added 1-tap JLPT N1 grammar, collocation/expression, and kanji vocabulary analysis (`analyzeJapaneseArticleAction`) exclusively on Japanese (`ja`) articles, persisted cloud-side in `articles.reference_points.jaStudy` with zero DB schema migration, pre-populated on curated Japanese passages, and wired to 1-tap single or bulk SRS card creation (`saveJapaneseStudyCardsAction`) complete with hiragana readings and bilingual example sentences.
 - **Service Name**: **`Margin`** (`margin`) — *"읽고, 적고, 내 것으로."*
 - **Production URL**: `https://margin-mu-pink.vercel.app`
 - **Repository**: `https://github.com/donghoon-dev/margin`
-- **Working Tree / Verification**: `typecheck`, `lint`, `test` (18/18), and `build` passing.
+- **Working Tree / Verification**: `typecheck`, `lint`, `test` (20/20), and `build` passing.
 
 ## Completed Recently
 
+- **Shipped `v0.5.0` JLPT N1 Grammar, Expression & Vocabulary Analyzer**:
+  - **Japanese N1 Study Engine (`src/domain/japanese-study.ts`, `src/ai/`, `src/server/actions.ts`)**: Added `analyzeJapaneseStudy` across `MarginAIProvider` (`GeminiProvider` + `MockProvider`) extracting 6–8 JLPT N1/advanced grammar patterns (`문법`), collocations/idioms (`표현`), and kanji vocabulary (`어휘`) with hiragana readings, Korean nuance notes, and bilingual example sentences; persisted inside `margin.articles.reference_points.jaStudy` (`jsonb`) without disturbing `ReferencePoints` pre-warming, and pre-populated across curated Japanese passages (`0ms`).
+  - **Hairline N1 Study Panel & 1-Tap/Bulk SRS Deck Export (`src/app/articles/[id]/reader-workspace.tsx`)**: Added a quiet `N1 문법·표현 분석 ↓` header shortcut and collapsible hairline study panel (`전체 · 문법 · 표현 · 어휘` filters) with deduplicated per-item `+ 단어장` (with Undo toast) and `미저장 N개 모두 담기` (`saveJapaneseStudyCardsAction`) storing the Japanese example sentence directly on the flashcard front (`context_sentence`) and `[읽기: 히라가나]` + Korean nuance + translation on the back.
 - **Shipped `v0.4.0` Fast Single-Call Grading, Korean-Only Writing & Mobile Anti-Zoom ([ADR 0006](./adr/0006-korean-only-writing-and-single-call-grading.md))**:
   - **Single-Call Critical-Path Grading (`src/domain/curated-readings.ts`, `src/ai/`, `src/server/actions.ts`)**: Embedded static `referencePoints` across all 6 curated readings (`0ms`), added Next.js `after()` background `reference_points` pre-warming on custom article creation, added `gradeOutputWithReference` single-request fallback, trimmed output JSON verbosity (`rewrites` max 1, `coachingKo` ≤2 sentences), and switched `503` to immediate model fall-through (`12s` timeout).
   - **Optimistic Inline Grading UX & Korean-Only Writing (`src/app/articles/[id]/reader-workspace.tsx`)**: Removed the `[한국어 | 영어 | 일본어]` writing language toggle so summaries/theses always compose in Korean (`ko`), and closed the bottom writing sheet immediately on submit to show the user's pinned sentence with live inline status steps directly below the article.

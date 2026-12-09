@@ -17,6 +17,18 @@ export default function ChangelogPage() {
       <div className="space-y-4">
         <article className="rounded-2xl border border-border bg-surface p-6">
           <div className="flex items-baseline justify-between">
+            <h2 className="font-serif text-lg font-bold">v0.5.0 — 일본어 지문 JLPT N1 문법 · 표현 · 어휘 분석 및 단어장 연동</h2>
+            <span className="text-xs text-muted">2026-12-09</span>
+          </div>
+          <ul className="mt-3 list-disc space-y-1.5 pl-4 text-sm leading-relaxed text-muted">
+            <li>일본어 글 읽기 화면에 원탭 ‘JLPT N1 문법 · 상용 표현 · 어휘 분석’ 기능 추가 (히라가나 읽기·어감 해설·일한 대역 예문 제공)</li>
+            <li>분석된 문법·표현·어휘를 예문과 함께 개별 원탭(‘+ 단어장’) 또는 ‘미저장 항목 모두 담기’로 자체 SRS 복습 덱에 즉시 추가</li>
+            <li>한 번 분석한 N1 학습 노트를 글마다 자동 저장해 기기를 옮겨도 재호출 없이 즉시 열람</li>
+          </ul>
+        </article>
+
+        <article className="rounded-2xl border border-border bg-surface p-6">
+          <div className="flex items-baseline justify-between">
             <h2 className="font-serif text-lg font-bold">v0.4.0 — 빠른 단일 호출 채점 · 한국어 전용 쓰기 · 모바일 개선</h2>
             <span className="text-xs text-muted">2026-12-09</span>
           </div>

@@ -1,4 +1,4 @@
-import type { Language, ReferencePoints, SourceType } from "./schemas";
+import type { JapaneseStudy, Language, ReferencePoints, SourceType } from "./schemas";
 import { estimateReadingMinutes, splitParagraphs } from "./text";
 
 export interface CuratedReadingItem {
@@ -12,6 +12,7 @@ export interface CuratedReadingItem {
   rawText: string;
   examCommentary?: string;
   referencePoints: ReferencePoints;
+  japaneseStudy?: JapaneseStudy;
 }
 
 export const CURATED_READINGS: CuratedReadingItem[] = [
@@ -150,6 +151,72 @@ export const CURATED_READINGS: CuratedReadingItem[] = [
         "글의 논리가 매끄러울수록 눈으로만 읽어서는 지식이 머릿속을 스쳐 지나가고 이해했다는 착각에 빠지기 쉽다. 이를 막으려면 여백에 의문이나 반론을 남기고 읽은 직후 한 문장으로 요지를 내 말로 옮겨 적어야 이해의 빈틈이 드러난다. 이러한 짧은 출력과 즉각적 점검을 매일 반복할 때 사고력과 표현력이 함께 자란다.",
       origin: "ai",
     },
+    japaneseStudy: {
+      items: [
+        {
+          category: "grammar",
+          surface: "〜ば〜ほど",
+          reading: "〜ば〜ほど",
+          meaningKo: "~하면 할수록 (비례·심화)",
+          nuanceKo:
+            "동일한 동사·형용사의 가정형(〜ば)과 원형+ほど를 겹쳐 앞의 정도가 커질수록 뒤의 경향도 강해짐을 강조하는 논설문 필수 구문이에요.",
+          exampleJa:
+            "優れた書き手の論理展開が自然であればあるほど、読者は自分が深く理解したと錯覚しやすい。",
+          exampleKo:
+            "뛰어난 저자의 논리 전개가 자연스러우면 자연스러울수록 독자는 자신이 깊이 이해했다고 착각하기 쉽다.",
+        },
+        {
+          category: "grammar",
+          surface: "〜た瞬間（に）",
+          reading: "〜たしゅんかん（に）",
+          meaningKo: "~한 순간, ~하자마자",
+          nuanceKo:
+            "과거형(〜た) 뒤에 붙어 어떤 행동을 하는 바로 그 찰나에 새로운 변화나 깨달음이 일어남을 선명하게 묘사해요.",
+          exampleJa:
+            "自分の言葉に変換しようとした瞬間、理解が曖昧だった箇所がはっきりと浮かび上がる。",
+          exampleKo:
+            "자신의 말로 바꾸려 한 순간, 이해가 모호했던 부분이 또렷이 떠오른다.",
+        },
+        {
+          category: "expression",
+          surface: "浮かび上がる",
+          reading: "うかびあがる",
+          meaningKo: "수면 위로 떠오르다, 뚜렷이 드러나다",
+          nuanceKo:
+            "가려져 있던 문제점·진실·윤곽이 선명하게 부각될 때 N1 독해 지문에서 매우 자주 쓰이는 복합동사예요.",
+          exampleJa: "議論を重ねるうちに、計画の根本的な課題が浮かび上がってきた。",
+          exampleKo: "논의를 거듭하는 사이에 계획의 근본적인 과제가 뚜렷이 드러났다.",
+        },
+        {
+          category: "expression",
+          surface: "考え抜く",
+          reading: "かんがえぬく",
+          meaningKo: "끝까지 깊이 생각하다, 숙고하다",
+          nuanceKo:
+            "동사 연용형 + 抜く(ぬく)는 중간에 멈추지 않고 끝까지 철저히 해낸다는 뜻을 더하는 N1 핵심 복합동사 패턴이에요.",
+          exampleJa: "短い出力を積み重ねることで、考え抜く力と表現する力が鍛えられる。",
+          exampleKo: "짧은 출력을 쌓아 감으로써 끝까지 사고하는 힘과 표현하는 힘이 단련된다.",
+        },
+        {
+          category: "word",
+          surface: "黙々と",
+          reading: "もくもくと",
+          meaningKo: "묵묵히, 말없이 꾸준히",
+          nuanceKo: "불평이나 군말 없이 조용히 한 가지 일에 몰두하는 모습을 나타내는 의태어 부사예요.",
+          exampleJa: "本をただ黙々と読み進めるだけでは、知識は頭の中を通り過ぎていく。",
+          exampleKo: "책을 그저 묵묵히 읽어 나가는 것만으로는 지식이 머릿속을 스쳐 지나간다.",
+        },
+        {
+          category: "word",
+          surface: "要旨",
+          reading: "ようし",
+          meaningKo: "요지, 핵심 줄거리",
+          nuanceKo: "논문·강연·글 전체에서 가장 중심이 되는 핵심 내용을 격식 있게 가리키는 한자어예요.",
+          exampleJa: "読み終えた直後に一文で要旨をまとめる習慣が有効である。",
+          exampleKo: "다 읽은 직후에 한 문장으로 요지를 정리하는 습관이 유효하다.",
+        },
+      ],
+    },
   },
   {
     id: "ja-soseki-individual",
@@ -175,6 +242,76 @@ export const CURATED_READINGS: CuratedReadingItem[] = [
       modelSummary:
         "나쓰메 소세키가 말하는 '자기본위'란 타인의 평가에 흔들리지 않고 스스로 납득할 수 있는 판단 근거를 자기 안에 세우는 태도다. 이는 제멋대로 구는 이기주의와는 다르며, 자신의 개성을 존중하는 만큼 타인의 개성과 입장도 똑같이 존중해야 한다는 의무를 동반한다. 빌려 온 잣대 대신 내 머리로 음미하고 내 말로 이유를 설명할 수 있을 때 독서와 학문은 비로소 자신의 혈육이 된다.",
       origin: "ai",
+    },
+    japaneseStudy: {
+      items: [
+        {
+          category: "grammar",
+          surface: "〜ようとも",
+          reading: "〜ようとも",
+          meaningKo: "설령 ~하더라도, 아무리 ~할지라도",
+          nuanceKo:
+            "동사 의지형(〜よう) + とも 형태로 'たとえ/何を/いかに' 등과 호응해 강한 역접 가정을 나타내는 N1 문어 문형이에요.",
+          exampleJa:
+            "他人が何を言おうとも、納得できる根拠を自分の内に持たなければならない。",
+          exampleKo:
+            "타인이 무슨 말을 하더라도 스스로 납득할 수 있는 근거를 자기 안에 지녀야 한다.",
+        },
+        {
+          category: "grammar",
+          surface: "〜をもって",
+          reading: "〜をもって",
+          meaningKo: "~로써, ~을 가지고 (수단·자격·정도)",
+          nuanceKo:
+            "수단·방식·무게감을 격식 있게 나타낼 때 쓰며, 일상어의 '〜で'보다 훨씬 단호한 논설·공식 문체예요.",
+          exampleJa:
+            "他人の個性や立場も同じ重みをもって尊重しなければならない。",
+          exampleKo:
+            "타인의 개성이나 입장도 같은 무게로써 존중하지 않으면 안 된다.",
+        },
+        {
+          category: "expression",
+          surface: "血肉となる",
+          reading: "ちにくとなる",
+          meaningKo: "피와 살이 되다 (지식이 완전히 자기 것이 되다)",
+          nuanceKo:
+            "배운 학문이나 독서가 단순 암기를 넘어 완전히 소화·내면화될 때 쓰는 N1 빈출 관용 표현이에요.",
+          exampleJa:
+            "自分の言葉で理由を説明できるようになったとき、読書は初めてその人自身の血肉となる。",
+          exampleKo:
+            "자신의 말로 이유를 설명할 수 있게 되었을 때 독서는 비로소 그 사람 자신의 피와 살이 된다.",
+        },
+        {
+          category: "expression",
+          surface: "勝手気まま",
+          reading: "かってきまま",
+          meaningKo: "제멋대로임, 남을 아랑곳하지 않고 마음대로 굶",
+          nuanceKo:
+            "규칙이나 타인의 입장을 신경 쓰지 않고 자기 기분 내키는 대로 행동하는 태도를 가리키는 4자 표현이에요.",
+          exampleJa: "自己本位とは、勝手気ままに振る舞う利己主義のことではない。",
+          exampleKo: "자기본위란 제멋대로 행동하는 이기주의를 말하는 것이 아니다.",
+        },
+        {
+          category: "word",
+          surface: "立脚地",
+          reading: "りっきゃくち",
+          meaningKo: "입각지, 발을 딛고 서는 사상적·논리적 기반",
+          nuanceKo:
+            "논증이나 철학 에세이에서 자신이 판단을 내리는 근본 토대('입각점')를 뜻하는 N1 고급 한자어예요.",
+          exampleJa: "揺るぎない自己本位という立脚地を築くことが学問の出発点だ。",
+          exampleKo: "흔들림 없는 자기본위라는 입각지를 구축하는 것이 학문의 출발점이다.",
+        },
+        {
+          category: "word",
+          surface: "借り物",
+          reading: "かりもの",
+          meaningKo: "빌려 온 것 (남에게서 그대로 가져온 지식·기준)",
+          nuanceKo:
+            "물건뿐 아니라 스스로 소화하지 못한 '남의 의견이나 잣대'를 비유적으로 비판할 때 자주 쓰여요.",
+          exampleJa: "借り物の基準で良し悪しを語るのではなく、自分の頭で味わうべきだ。",
+          exampleKo: "빌려 온 기준으로 옳고 그름을 말할 것이 아니라 자신의 머리로 음미해야 한다.",
+        },
+      ],
     },
   },
 ];

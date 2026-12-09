@@ -59,6 +59,31 @@ export const ReferencePointsSchema = z.object({
 });
 export type ReferencePoints = z.infer<typeof ReferencePointsSchema>;
 
+export const JapaneseStudyCategorySchema = z.enum(["grammar", "expression", "word"]);
+export type JapaneseStudyCategory = z.infer<typeof JapaneseStudyCategorySchema>;
+
+export const JAPANESE_STUDY_CATEGORY_LABELS_KO: Record<JapaneseStudyCategory, string> = {
+  grammar: "문법",
+  expression: "표현",
+  word: "어휘",
+};
+
+export const JapaneseStudyItemSchema = z.object({
+  category: JapaneseStudyCategorySchema,
+  surface: z.string().min(1).max(120),
+  reading: z.string().max(120).default(""),
+  meaningKo: z.string().min(1).max(200),
+  nuanceKo: z.string().min(1).max(320),
+  exampleJa: z.string().min(1).max(400),
+  exampleKo: z.string().min(1).max(400),
+});
+export type JapaneseStudyItem = z.infer<typeof JapaneseStudyItemSchema>;
+
+export const JapaneseStudySchema = z.object({
+  items: z.array(JapaneseStudyItemSchema).min(1).max(12),
+});
+export type JapaneseStudy = z.infer<typeof JapaneseStudySchema>;
+
 export const RubricScoreSchema = z.number().int().min(1).max(5);
 
 export const RubricBreakdownSchema = z.object({
@@ -111,6 +136,7 @@ export interface Article {
   paragraphs: string[];
   tags: string[];
   referencePoints: ReferencePoints | null;
+  japaneseStudy?: JapaneseStudy | null;
   archivedAt: string | null;
   createdAt: string;
   updatedAt: string;
