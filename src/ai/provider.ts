@@ -1,5 +1,6 @@
 import type {
   AnnotationKind,
+  ArticleLabel,
   GradingResult,
   JapaneseStudy,
   Language,
@@ -105,6 +106,17 @@ export interface AnalyzeJapaneseStudyInput {
   paragraphs: readonly string[];
 }
 
+export interface LabelArticleInput {
+  id: string;
+  title: string;
+  language: Language;
+  excerpt: string;
+}
+
+export interface LabeledArticle extends ArticleLabel {
+  id: string;
+}
+
 export interface MarginAIProvider {
   readonly name: string;
   extractOcrText(input: ExtractOcrInput): Promise<OcrExtraction>;
@@ -113,4 +125,6 @@ export interface MarginAIProvider {
   gradeOutputWithReference(input: GradeWithReferenceInput): Promise<CombinedGradingOutput>;
   explainVocabulary(input: ExplainVocabInput): Promise<VocabExplanation>;
   analyzeJapaneseStudy(input: AnalyzeJapaneseStudyInput): Promise<JapaneseStudy>;
+  /** Classifies several articles in one call; unknown or invalid entries are dropped. */
+  labelArticles(inputs: readonly LabelArticleInput[]): Promise<LabeledArticle[]>;
 }

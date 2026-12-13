@@ -55,4 +55,6 @@
 - Discussed whether tracking reading time fits Margin's comprehension-first philosophy: an always-visible clock encourages rushing, so the chosen form is an opt-in stopwatch the reader starts themselves, with results shown only on the reader header after saving and on `/archive`.
 - Found that `margin.sessions.duration_sec` from the concept doc was never created in the live schema; stored logs in `articles.reference_points.readingLogs` instead to ship without a production migration ([ADR 0007](./adr/0007-optional-self-timed-reading-logs.md)).
 - Shipped **`v0.6.0`**: `ReadingTimer`, `recordReadingTimeAction`, `countReadingUnits`, `summarizeReadingSpeed`, and the `/archive` `읽기 속도` section, with 3 new unit tests (23/23 passing).
-
+- Diagnosed odd Japanese line breaks in the reader: not a paste problem (`splitParagraphs` already joins wrapped lines) but the global Korean `word-break: keep-all` applied to Japanese. Fixed with `:lang(ja)` rules.
+- Rejected scraping Naver's dictionary for JLPT levels (no public API, terms, opaque entry ids); added `사전 ↗` search links instead and recorded open-data stars as an Open Decision.
+- Shipped **`v0.7.0`**: AI topic + Korean headline archive labels with batched backfill, readable `이해/표현` scores and reading time in the archive list (27/27 tests passing) ([ADR 0008](./adr/0008-ai-archive-labels-and-dictionary-links.md)).

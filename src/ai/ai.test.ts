@@ -3,6 +3,7 @@ import { GeminiProvider } from "./gemini";
 import { getAIProvider } from "./index";
 import { MockProvider } from "./mock";
 import {
+  parseArticleLabels,
   parseGradingResult,
   parseGradingWithReference,
   parseJapaneseStudy,
@@ -267,5 +268,20 @@ describe("URL extractor & SSRF guard", () => {
     expect(extracted.sourceLabel).toBe("essays.example.com");
     expect(extracted.language).toBe("en");
     expect(extracted.paragraphs).toHaveLength(2);
+  });
+});
+
+describe("article label parsing", () => {
+  it("keeps only known ids with a valid topic and trims headlines", () => {
+    const raw = JSON.stringify({
+      labels: [
+        { id: "a1", topic: "경제", headlineKo: "  불완전 계약과 기본 규칙  " },
+        { id: "zz", topic: "경제", headlineKo: "모르는 글" },
+        { id: "a2", topic: "연예", headlineKo: "잘못된 분류" },
+      ],
+    });
+    expect(parseArticleLabels(raw, new Set(["a1", "a2"]))).toEqual([
+      { id: "a1", topic: "경제", headlineKo: "불완전 계약과 기본 규칙" },
+    ]);
   });
 });

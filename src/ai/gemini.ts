@@ -1,9 +1,11 @@
 import "server-only";
 import {
+  articleLabelsJsonSchema,
   gradingResultJsonSchema,
   gradingWithReferenceJsonSchema,
   japaneseStudyJsonSchema,
   ocrExtractionJsonSchema,
+  parseArticleLabels,
   parseGradingResult,
   parseGradingWithReference,
   parseJapaneseStudy,
@@ -19,6 +21,7 @@ import {
   extractReferencePrompt,
   gradeOutputPrompt,
   gradeWithReferencePrompt,
+  labelArticlesPrompt,
   ocrPrompt,
 } from "./prompts";
 import {
@@ -28,6 +31,7 @@ import {
   type ExplainVocabInput,
   type ExtractOcrInput,
   type ExtractReferenceInput,
+  type LabelArticleInput,
   type GradeOutputInput,
   type GradeWithReferenceInput,
   type MarginAIProvider,
@@ -116,6 +120,13 @@ export class GeminiProvider implements MarginAIProvider {
     const { system, user } = analyzeJapaneseStudyPrompt(input);
     const text = await this.generate(system, user, undefined, japaneseStudyJsonSchema);
     return parseJapaneseStudy(text);
+  }
+
+  async labelArticles(inputs: readonly LabelArticleInput[]) {
+    if (inputs.length === 0) return [];
+    const { system, user } = labelArticlesPrompt(inputs);
+    const text = await this.generate(system, user, undefined, articleLabelsJsonSchema);
+    return parseArticleLabels(text, new Set(inputs.map((i) => i.id)));
   }
 
   private async generate(

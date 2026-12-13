@@ -107,7 +107,7 @@ Margin does not bundle licensed commercial articles; the user brings high-signal
 
 | Table | Key Columns |
 | --- | --- |
-| `margin.articles` | `id (uuid PK)`, `user_id (uuid → auth.users)`, `title`, `source_type (url\|paste\|ocr\|exam)`, `source_url`, `source_label`, `language (ko\|en\|ja)`, `paragraphs (jsonb: string[])`, `tags (text[])`, `reference_points (jsonb nullable: key claims, model summary, or official exam commentary; also holds `jaStudy` and self-timed `readingLogs` per ADR 0007)`, `archived_at`, `created_at`, `updated_at` |
+| `margin.articles` | `id (uuid PK)`, `user_id (uuid → auth.users)`, `title`, `source_type (url\|paste\|ocr\|exam)`, `source_url`, `source_label`, `language (ko\|en\|ja)`, `paragraphs (jsonb: string[])`, `tags (text[])`, `reference_points (jsonb nullable: key claims, model summary, or official exam commentary; also holds `jaStudy`, self-timed `readingLogs` per ADR 0007, and the archive `label` (`topic`, `headlineKo`) per ADR 0008)`, `archived_at`, `created_at`, `updated_at` |
 | `margin.annotations` | `id (uuid PK)`, `user_id`, `article_id (FK)`, `paragraph_index (int)`, `quote_text`, `prefix_text`, `suffix_text`, `kind (thought\|question\|counter)`, `note`, `created_at`, `updated_at` |
 | `margin.outputs` | `id (uuid PK)`, `user_id`, `article_id (FK)`, `output_type (thesis\|summary\|decomposition\|counter\|speech)`, `output_language (ko\|en\|ja)`, `content`, `created_at` |
 | `margin.feedbacks` | `id (uuid PK)`, `user_id`, `output_id (FK unique)`, `comprehension_score (int)`, `expression_score (int)`, `rubric_breakdown (jsonb)`, `strengths (jsonb)`, `missed_points (jsonb)`, `rewrites (jsonb)`, `coaching_ko (text)`, `model_version (text)`, `created_at` |

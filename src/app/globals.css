@@ -58,6 +58,15 @@ body {
   overflow-wrap: anywhere;
 }
 
+/* `keep-all` is for Korean word spacing. Japanese has no spaces, so keep-all turns whole
+   sentences into one unbreakable run that only wraps after 、。・ or at arbitrary overflow
+   points. Use native Japanese line breaking (kinsoku) for any element tagged lang="ja". */
+:lang(ja) {
+  word-break: normal;
+  line-break: strict;
+  overflow-wrap: break-word;
+}
+
 @utility no-scrollbar {
   scrollbar-width: none;
   &::-webkit-scrollbar {

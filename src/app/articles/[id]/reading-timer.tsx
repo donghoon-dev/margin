@@ -3,7 +3,7 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import type { Language, ReadingLog } from "@/domain/schemas";
 import { readingSpeedPerMinute } from "@/domain/stats";
-import { readingUnitLabelKo } from "@/domain/text";
+import { formatDurationKo, readingUnitLabelKo } from "@/domain/text";
 import { recordReadingTimeAction } from "@/server/actions";
 
 /**
@@ -70,13 +70,6 @@ function formatClock(totalSeconds: number): string {
   const mm = String(m).padStart(h > 0 ? 2 : 1, "0");
   const ss = String(s).padStart(2, "0");
   return h > 0 ? `${h}:${mm}:${ss}` : `${mm}:${ss}`;
-}
-
-export function formatDurationKo(totalSeconds: number): string {
-  const m = Math.floor(totalSeconds / 60);
-  const s = totalSeconds % 60;
-  if (m === 0) return `${s}초`;
-  return s === 0 ? `${m}분` : `${m}분 ${s}초`;
 }
 
 export function ReadingTimer({

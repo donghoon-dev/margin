@@ -188,20 +188,23 @@ export async function createArticleAction(input: {
           .eq("id", articleId)
           .maybeSingle();
         const existingObj = toRawObject(current?.reference_points);
-        if (ReferencePointsSchema.safeParse(existingObj).success) {
-          return;
+        if (!ReferencePointsSchema.safeParse(existingObj).success) {
+          await supabase
+            .from("articles")
+            .update({
+              reference_points: { ...existingObj, ...extractedRef },
+              updated_at: new Date().toISOString(),
+            })
+            .eq("id", articleId);
         }
-        await supabase
-          .from("articles")
-          .update({
-            reference_points: { ...existingObj, ...extractedRef },
-            updated_at: new Date().toISOString(),
-          })
-          .eq("id", articleId);
       } catch (err) {
         console.warn("[after:prewarmReferencePoints]", err instanceof Error ? err.message : err);
       }
+      // Runs after the pre-warm write so the two read-modify-write merges never interleave.
+      await labelNewArticle(supabase, articleId);
     });
+  } else {
+    after(() => labelNewArticle(supabase, articleId));
   }
 
   revalidatePath("/today");
@@ -705,6 +708,87 @@ export async function submitOutputAndGradeAction(input: {
     };
   } catch (err) {
     console.error("[submitOutputAndGradeAction]", err);
+    return { ok: false, error: toKoreanAIErrorMessage(err) };
+  }
+}
+
+const LABEL_BATCH_SIZE = 12;
+const LABEL_EXCERPT_CHARS = 400;
+
+type ServerSupabase = Awaited<ReturnType<typeof createClient>>;
+
+/**
+ * Labels the given article rows with an AI topic + Korean headline in one call and merges the
+ * result into `reference_points.label` (ADR 0008). Existing keys are always preserved.
+ */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+async function labelArticleRows(supabase: ServerSupabase, rows: Record<string, any>[]): Promise<number> {
+  const articles = rows.map((row) => ({ row, article: mapArticleRow(row) }));
+  if (articles.length === 0) return 0;
+
+  const labels = await getAIProvider().labelArticles(
+    articles.map(({ article }) => ({
+      id: article.id,
+      title: article.title,
+      language: article.language,
+      excerpt: article.paragraphs.join(" ").slice(0, LABEL_EXCERPT_CHARS),
+    })),
+  );
+
+  let saved = 0;
+  for (const { id, topic, headlineKo } of labels) {
+    // Re-read right before writing so concurrent writers (timer, N1 analysis) are not overwritten.
+    const { data: current } = await supabase
+      .from("articles")
+      .select("reference_points")
+      .eq("id", id)
+      .maybeSingle();
+    if (!current) continue;
+    const { error } = await supabase
+      .from("articles")
+      .update({
+        reference_points: { ...toRawObject(current.reference_points), label: { topic, headlineKo } },
+      })
+      .eq("id", id);
+    if (!error) saved += 1;
+  }
+  return saved;
+}
+
+/** Labels a just-created article for the archive (topic + Korean headline); never throws. */
+async function labelNewArticle(supabase: ServerSupabase, articleId: string): Promise<void> {
+  try {
+    const { data: row } = await supabase.from("articles").select("*").eq("id", articleId).maybeSingle();
+    if (row) await labelArticleRows(supabase, [row]);
+  } catch (err) {
+    console.warn("[after:labelArticle]", err instanceof Error ? err.message : err);
+  }
+}
+
+/**
+ * Backfills archive labels for up to one batch of unlabeled articles. Called from `/archive`.
+ */
+export async function labelUnlabeledArticlesAction(): Promise<ActionResult<{ labeled: number }>> {
+  await requireUser();
+  const supabase = await createClient();
+  const { data: rows, error } = await supabase
+    .from("articles")
+    .select("*")
+    .order("created_at", { ascending: false })
+    .limit(100);
+  if (error) return { ok: false, error: "글 목록을 불러오지 못했어요." };
+
+  const unlabeled = (rows ?? [])
+    .filter((row) => !mapArticleRow(row).label)
+    .slice(0, LABEL_BATCH_SIZE);
+  if (unlabeled.length === 0) return { ok: true, data: { labeled: 0 } };
+
+  try {
+    const labeled = await labelArticleRows(supabase, unlabeled);
+    if (labeled > 0) revalidatePath("/archive");
+    return { ok: true, data: { labeled } };
+  } catch (err) {
+    console.error("[labelUnlabeledArticlesAction]", err);
     return { ok: false, error: toKoreanAIErrorMessage(err) };
   }
 }

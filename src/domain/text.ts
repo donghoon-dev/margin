@@ -193,3 +193,11 @@ export function estimateReadingMinutes(paragraphs: string[], language: Language)
   const unitsPerMinute = language === "en" ? 200 : language === "ja" ? 450 : 500;
   return Math.max(1, Math.round(units / unitsPerMinute));
 }
+
+/** Formats seconds as Korean minutes/seconds, e.g. `4분 39초`. */
+export function formatDurationKo(totalSeconds: number): string {
+  const m = Math.floor(totalSeconds / 60);
+  const s = totalSeconds % 60;
+  if (m === 0) return `${s}초`;
+  return s === 0 ? `${m}분` : `${m}분 ${s}초`;
+}

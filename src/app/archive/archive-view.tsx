@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
 import {
   ANNOTATION_KIND_LABELS_KO,
   LANGUAGE_LABELS_KO,
@@ -9,7 +10,8 @@ import {
   type Language,
 } from "@/domain/schemas";
 import type { ReadingSpeedSummary, TrackTrendSummary } from "@/domain/stats";
-import { estimateReadingMinutes, readingUnitLabelKo } from "@/domain/text";
+import { estimateReadingMinutes, formatDurationKo, readingUnitLabelKo } from "@/domain/text";
+import { labelUnlabeledArticlesAction } from "@/server/actions";
 import type { ArticleSummaryItem } from "@/server/data";
 
 export function ArchiveView({
@@ -30,6 +32,18 @@ export function ArchiveView({
   const [query, setQuery] = useState("");
   const [langFilter, setLangFilter] = useState<"all" | Language>("all");
   const [view, setView] = useState<"articles" | "notes">("articles");
+  const router = useRouter();
+  const labelingRef = useRef(false);
+  const hasUnlabeled = articles.some((a) => !a.label);
+
+  // Backfill topic + Korean headline labels once per visit (one AI call per 12 articles).
+  useEffect(() => {
+    if (!hasUnlabeled || labelingRef.current) return;
+    labelingRef.current = true;
+    void labelUnlabeledArticlesAction().then((res) => {
+      if (res.ok && res.data.labeled > 0) router.refresh();
+    });
+  }, [hasUnlabeled, router]);
 
   const q = query.trim().toLowerCase();
   const distinctLangs = new Set(articles.map((a) => a.language));
@@ -39,6 +53,8 @@ export function ArchiveView({
     if (!q) return true;
     return (
       a.title.toLowerCase().includes(q) ||
+      (a.label?.headlineKo.toLowerCase().includes(q) ?? false) ||
+      (a.label?.topic.includes(q) ?? false) ||
       a.tags.some((t) => t.toLowerCase().includes(q)) ||
       a.paragraphs.some((p) => p.toLowerCase().includes(q))
     );
@@ -67,18 +83,18 @@ export function ArchiveView({
           <div className="flex items-center gap-3 text-xs text-muted">
             {thesisTrend.count > 0 && (
               <span>
-                한 줄 평균{" "}
-                <strong className="font-semibold text-foreground">
-                  {thesisTrend.avgComprehension}·{thesisTrend.avgExpression}
-                </strong>
+                한 줄 평균 이해{" "}
+                <strong className="font-semibold text-foreground">{thesisTrend.avgComprehension}</strong>
+                {" · "}표현{" "}
+                <strong className="font-semibold text-foreground">{thesisTrend.avgExpression}</strong>
               </span>
             )}
             {summaryTrend.count > 0 && (
               <span>
-                요약 평균{" "}
-                <strong className="font-semibold text-foreground">
-                  {summaryTrend.avgComprehension}·{summaryTrend.avgExpression}
-                </strong>
+                요약 평균 이해{" "}
+                <strong className="font-semibold text-foreground">{summaryTrend.avgComprehension}</strong>
+                {" · "}표현{" "}
+                <strong className="font-semibold text-foreground">{summaryTrend.avgExpression}</strong>
               </span>
             )}
           </div>
@@ -156,28 +172,45 @@ export function ArchiveView({
               <li key={art.id}>
                 <Link
                   href={`/articles/${art.id}`}
-                  className="group flex items-baseline justify-between gap-4 py-3.5"
+                  className="group flex items-center justify-between gap-4 py-3.5"
                 >
-                  <div className="min-w-0">
-                    <h2 className="truncate font-serif text-[15.5px] font-bold text-foreground group-hover:text-accent">
+                  <div className="min-w-0 space-y-0.5">
+                    <h2
+                      lang={art.language}
+                      className="truncate font-serif text-[15.5px] font-bold text-foreground group-hover:text-accent"
+                    >
                       {art.title}
                     </h2>
-                    <p className="mt-0.5 text-[11px] text-muted">
-                      {LANGUAGE_LABELS_KO[art.language]} ·{" "}
-                      {estimateReadingMinutes(art.paragraphs, art.language)}분
+                    {art.label && art.language !== "ko" && (
+                      <p className="truncate text-[13px] text-foreground/80">{art.label.headlineKo}</p>
+                    )}
+                    <p className="text-[11px] text-muted">
+                      {art.label && (
+                        <span className="font-semibold text-accent">{art.label.topic} · </span>
+                      )}
+                      {LANGUAGE_LABELS_KO[art.language]} · {readingTimeLabel(art)}
                       {art.annotationCount > 0 ? ` · 메모 ${art.annotationCount}` : ""}
                     </p>
                   </div>
 
-                  <span className="shrink-0 text-xs">
-                    {art.latestComprehensionScore !== null ? (
-                      <span className="font-medium text-foreground">
-                        {art.latestComprehensionScore} · {art.latestExpressionScore}
-                      </span>
-                    ) : (
-                      <span className="text-muted">읽는 중</span>
-                    )}
-                  </span>
+                  {art.latestComprehensionScore !== null ? (
+                    <div className="shrink-0 space-y-0.5 text-right text-[11px] text-muted tabular-nums">
+                      <p>
+                        이해{" "}
+                        <span className={`text-sm font-semibold ${scoreTone(art.latestComprehensionScore)}`}>
+                          {art.latestComprehensionScore}
+                        </span>
+                      </p>
+                      <p>
+                        표현{" "}
+                        <span className={`text-sm font-semibold ${scoreTone(art.latestExpressionScore)}`}>
+                          {art.latestExpressionScore}
+                        </span>
+                      </p>
+                    </div>
+                  ) : (
+                    <span className="shrink-0 text-xs text-muted">읽는 중</span>
+                  )}
                 </Link>
               </li>
             ))}
@@ -230,6 +263,21 @@ export function ArchiveView({
       </footer>
     </div>
   );
+}
+
+/** Last self-timed reading if any, otherwise the estimate. */
+function readingTimeLabel(art: ArticleSummaryItem): string {
+  const logs = art.readingLogs ?? [];
+  const last = logs[logs.length - 1];
+  if (last) return `읽은 시간 ${formatDurationKo(last.seconds)}`;
+  return `약 ${estimateReadingMinutes(art.paragraphs, art.language)}분`;
+}
+
+function scoreTone(score: number | null): string {
+  if (score === null) return "text-muted";
+  if (score >= 80) return "text-good";
+  if (score < 50) return "text-bad";
+  return "text-foreground";
 }
 
 const SPARK_MAX_POINTS = 16;

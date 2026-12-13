@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { buildQuoteAnchor, resolveQuoteRange, segmentParagraphHighlights } from "./anchors";
 import { CURATED_READINGS, getCuratedReadingMeta } from "./curated-readings";
-import { formatJapaneseStudyCard } from "./japanese-study";
+import { formatJapaneseStudyCard, naverJaDictSearchUrl } from "./japanese-study";
 import { computeAxisScores } from "./schemas";
 import { mapArticleRow } from "@/server/rows";
 import { previewIntervalsKo, scheduleCardReview } from "./srs";
@@ -14,6 +14,7 @@ import {
 } from "./stats";
 import {
   countReadingUnits,
+  formatDurationKo,
   deriveTitleFromText,
   detectLanguage,
   estimateReadingMinutes,
@@ -326,5 +327,58 @@ describe("self-timed reading speed", () => {
       { seconds: 300, units: 1500, recordedAt: "2026-12-13T00:00:00.000Z" },
     ]);
     expect(article.referencePoints).toBeNull();
+  });
+});
+
+describe("archive labels and dictionary links", () => {
+  it("builds Naver dictionary search URLs, dropping grammar placeholders", () => {
+    expect(naverJaDictSearchUrl("抵抗")).toBe(
+      `https://ja.dict.naver.com/#/search?query=${encodeURIComponent("抵抗")}`,
+    );
+    expect(naverJaDictSearchUrl("〜ざるを得ない")).toBe(
+      `https://ja.dict.naver.com/#/search?query=${encodeURIComponent("ざるを得ない")}`,
+    );
+    expect(naverJaDictSearchUrl("〜ば〜ほど")).toBe(
+      `https://ja.dict.naver.com/#/search?query=${encodeURIComponent("ば ほど")}`,
+    );
+    expect(naverJaDictSearchUrl("〜")).toBeNull();
+  });
+
+  it("formats durations in Korean", () => {
+    expect(formatDurationKo(39)).toBe("39초");
+    expect(formatDurationKo(279)).toBe("4분 39초");
+    expect(formatDurationKo(300)).toBe("5분");
+  });
+
+  it("keeps label, reading logs, and rubric side by side in reference_points", () => {
+    const article = mapArticleRow({
+      id: "a1",
+      user_id: "u1",
+      title: "12日、東京・足立区の…",
+      source_type: "paste",
+      language: "ja",
+      paragraphs: ["本文"],
+      reference_points: {
+        label: { topic: "시사·사회", headlineKo: "도쿄 아다치구 20대 여성 피살 사건" },
+        readingLogs: [{ seconds: 279, units: 560, recordedAt: "2026-12-13T00:00:00.000Z" }],
+      },
+      created_at: "2026-12-13T00:00:00.000Z",
+      updated_at: "2026-12-13T00:00:00.000Z",
+    });
+    expect(article.label).toEqual({ topic: "시사·사회", headlineKo: "도쿄 아다치구 20대 여성 피살 사건" });
+    expect(article.readingLogs).toHaveLength(1);
+
+    const invalid = mapArticleRow({
+      id: "a2",
+      user_id: "u1",
+      title: "t",
+      source_type: "paste",
+      language: "ko",
+      paragraphs: ["본문"],
+      reference_points: { label: { topic: "없는 분류", headlineKo: "x" } },
+      created_at: "2026-12-13T00:00:00.000Z",
+      updated_at: "2026-12-13T00:00:00.000Z",
+    });
+    expect(invalid.label).toBeNull();
   });
 });

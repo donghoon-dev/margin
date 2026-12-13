@@ -4,14 +4,19 @@
 
 ## Current Summary
 
-- **Phase / Milestone**: **Phase 1.8 Optional Self-Timed Reading & Speed Trend (`v0.6.0`)** — Added a user-started reading stopwatch in the reader header (`ReadingTimer`), persisted per article in `articles.reference_points.readingLogs` with zero DB migration ([ADR 0007](./adr/0007-optional-self-timed-reading-logs.md)), and a per-language `읽기 속도` trend section on `/archive`.
+- **Phase / Milestone**: **Phase 1.9 Archive Labels, Japanese Line Breaking & Dictionary Links (`v0.7.0`)** — AI topic + Korean headline labels on `/archive` ([ADR 0008](./adr/0008-ai-archive-labels-and-dictionary-links.md)), readable `이해/표현` scores and last reading time in the list, native Japanese line breaking, and Naver dictionary search links on N1 study items. Builds on `v0.6.0` optional reading timer ([ADR 0007](./adr/0007-optional-self-timed-reading-logs.md)).
 - **Service Name**: **`Margin`** (`margin`) — *"읽고, 적고, 내 것으로."*
 - **Production URL**: `https://margin-mu-pink.vercel.app`
 - **Repository**: `https://github.com/donghoon-dev/margin`
-- **Working Tree / Verification**: `typecheck`, `lint`, `test` (23/23), and `build` passing.
+- **Working Tree / Verification**: `typecheck`, `lint`, `test` (27/27), and `build` passing.
 
 ## Completed Recently
 
+- **Shipped `v0.7.0` Archive Labels, Japanese Line Breaking & Dictionary Links ([ADR 0008](./adr/0008-ai-archive-labels-and-dictionary-links.md))**:
+  - **Japanese line breaking (`src/app/globals.css`)**: The global `word-break: keep-all` (meant for Korean) made Japanese sentences unbreakable runs that wrapped only after `、。・` or at arbitrary overflow points (orphan `、`). Elements tagged `lang="ja"` (reader title/body, N1 items, archive titles) now use `word-break: normal; line-break: strict`.
+  - **Archive labels (`labelArticles`, `labelUnlabeledArticlesAction`, `reference_points.label`)**: Fixed Korean topic list + 12–28 character Korean headline; new articles are labeled in `after()`, existing ones are backfilled 12 at a time on `/archive` visits.
+  - **Archive list**: topic · language · last timed reading (`읽은 시간 4분 39초`) or the estimate, Korean headline under non-Korean titles, and labeled `이해 N / 표현 N` scores (green ≥80, red <50).
+  - **N1 study `사전 ↗` links (`naverJaDictSearchUrl`)**: Open Naver Japanese dictionary search for each item.
 - **Shipped `v0.6.0` Optional Self-Timed Reading & Speed Trend ([ADR 0007](./adr/0007-optional-self-timed-reading-logs.md))**:
   - **Reader Stopwatch (`src/app/articles/[id]/reading-timer.tsx`)**: Quiet `시간 재기` link next to `약 N분`; never auto-starts. A fixed pill shows the clock with `멈춤/계속`, `다 읽음`, and two-tap `✕` discard; state survives tab reloads via `localStorage`. After saving, the header shows the last time and units-per-minute.
   - **Storage (`recordReadingTimeAction`, `src/server/rows.ts`)**: Appends `{ seconds, units, recordedAt }` (5 s–6 h, max 50 per article) to `reference_points.readingLogs`; units counted server-side (`countReadingUnits`: `en` words, `ko`/`ja` non-whitespace characters) and frozen per log.
@@ -61,4 +66,5 @@
 
 ## Open Decisions (Requires User Alignment)
 
-- None blocking `v0.1.0` deployment.
+- **In-app JLPT level + importance stars on N1 items**: Recommended source is open data (community JLPT N1–N5 lists + JMdict newspaper-frequency tags → 0–3 stars), bundled at build time. Needs license and bundle-size review before implementation. Scraping Naver was rejected ([ADR 0008](./adr/0008-ai-archive-labels-and-dictionary-links.md)).
+- **Grading calibration**: The 1–5 rubric maps 3 ("보통") to 60, and prompts say "절대 후하게 점수를 주지 말고", so scores read harsh. Proposal: re-anchor so "핵심을 정확히 이해" lands in the 80s, stop penalizing missing details in `thesis` mode, and for `en`/`ja` sources weight misreadings (`accuracy`) over detail coverage while citing the misread source phrase. Not applied yet; record the change date if adopted because old and new scores will not be directly comparable.

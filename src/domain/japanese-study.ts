@@ -31,3 +31,17 @@ export function formatJapaneseStudyCard(item: JapaneseStudyItem): FormattedStudy
     contextSentence: item.exampleJa.trim().slice(0, 600),
   };
 }
+
+/**
+ * Builds a Naver Japanese-Korean dictionary search URL for a study item.
+ * Entry pages use opaque internal ids, so we link to the search results instead.
+ * Grammar placeholders (〜/～) are dropped so patterns like `〜ざるを得ない` still match.
+ */
+export function naverJaDictSearchUrl(surface: string): string | null {
+  const query = surface
+    .replace(/[〜～~]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (!query) return null;
+  return `https://ja.dict.naver.com/#/search?query=${encodeURIComponent(query)}`;
+}

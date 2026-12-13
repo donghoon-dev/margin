@@ -24,6 +24,7 @@ import {
   type OutputWithFeedback,
   type SrsCard,
 } from "@/domain/schemas";
+import { naverJaDictSearchUrl } from "@/domain/japanese-study";
 import { estimateReadingMinutes, extractContextSentence } from "@/domain/text";
 import {
   addAnnotationAction,
@@ -659,7 +660,9 @@ export function ReaderWorkspace({
           )}
         </div>
 
-        <h1 className="font-serif text-2xl leading-snug font-bold tracking-tight text-foreground sm:text-[28px]">
+        <h1
+          lang={article.language}
+          className="font-serif text-2xl leading-snug font-bold tracking-tight text-foreground sm:text-[28px]">
           {article.title}
         </h1>
 
@@ -671,7 +674,7 @@ export function ReaderWorkspace({
       </header>
 
       {/* Unboxed Book Typography Directly on Paper Canvas */}
-      <article className="space-y-6">
+      <article lang={article.language} className="space-y-6">
         {article.paragraphs.map((para, pIdx) => {
           const paraAnnotations = annotations.filter((a) => a.paragraphIndex === pIdx);
           const spans = paraAnnotations
@@ -955,6 +958,7 @@ export function ReaderWorkspace({
                       const isSavingThis = savingStudyKey === item.surface;
                       const showReading =
                         Boolean(item.reading) && item.reading.trim() !== item.surface.trim();
+                      const dictUrl = naverJaDictSearchUrl(item.surface);
 
                       return (
                         <li key={item.surface} className="space-y-1.5 py-3.5">
@@ -963,11 +967,26 @@ export function ReaderWorkspace({
                               <span className="shrink-0 text-[11px] font-semibold text-accent">
                                 {JAPANESE_STUDY_CATEGORY_LABELS_KO[item.category]}
                               </span>
-                              <span className="font-serif text-base font-bold text-foreground">
+                              <span
+                                lang="ja"
+                                className="font-serif text-base font-bold text-foreground"
+                              >
                                 {item.surface}
                               </span>
                               {showReading && (
-                                <span className="text-xs text-muted">{item.reading}</span>
+                                <span lang="ja" className="text-xs text-muted">
+                                  {item.reading}
+                                </span>
+                              )}
+                              {dictUrl && (
+                                <a
+                                  href={dictUrl}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  className="text-[11px] text-muted underline underline-offset-4 hover:text-accent"
+                                >
+                                  사전 ↗
+                                </a>
                               )}
                             </div>
 

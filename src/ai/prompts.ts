@@ -1,10 +1,12 @@
 import {
   ANNOTATION_KIND_LABELS_KO,
+  ARTICLE_TOPICS,
   LANGUAGE_LABELS_KO,
   type Language,
 } from "@/domain/schemas";
 import type {
   AnalyzeJapaneseStudyInput,
+  LabelArticleInput,
   ExplainVocabInput,
   ExtractReferenceInput,
   GradeOutputInput,
@@ -231,5 +233,24 @@ export function analyzeJapaneseStudyPrompt({
         .map((p, i) => `(${i + 1}) ${p}`)
         .join("\n\n"),
     ].join("\n"),
+  };
+}
+
+export function labelArticlesPrompt(inputs: readonly LabelArticleInput[]): {
+  system: string;
+  user: string;
+} {
+  return {
+    system: [
+      "당신은 개인 독서 서재의 사서입니다. 각 글을 서재 목록에서 한눈에 알아볼 수 있게 분류하세요.",
+      `- \`topic\`: 다음 중 정확히 하나: ${ARTICLE_TOPICS.join(", ")}. 사건·사고·사회 뉴스는 "시사·사회"입니다.`,
+      "- `headlineKo`: 글의 내용을 알려 주는 한국어 제목 (12~28자, 명사형으로 끝내기, 따옴표·말줄임표 금지). 원문 제목을 그대로 번역하기보다 무엇에 관한 글인지 드러내세요.",
+      "- 입력의 `id`를 그대로 돌려주세요. 모든 글에 하나씩 답하세요.",
+    ].join("\n"),
+    user: inputs
+      .map((a) =>
+        [`id: ${a.id}`, `언어: ${a.language}`, `제목: ${a.title}`, `본문 앞부분: ${a.excerpt}`].join("\n"),
+      )
+      .join("\n\n---\n\n"),
   };
 }

@@ -13,6 +13,8 @@ import type {
   ExtractReferenceInput,
   GradeOutputInput,
   GradeWithReferenceInput,
+  LabelArticleInput,
+  LabeledArticle,
   MarginAIProvider,
   OcrExtraction,
   VocabExplanation,
@@ -154,5 +156,13 @@ export class MockProvider implements MarginAIProvider {
         },
       ],
     };
+  }
+
+  async labelArticles(inputs: readonly LabelArticleInput[]): Promise<LabeledArticle[]> {
+    return inputs.map((a) => ({
+      id: a.id,
+      topic: "기타",
+      headlineKo: (a.title.trim() || "제목 없는 글").slice(0, 28),
+    }));
   }
 }

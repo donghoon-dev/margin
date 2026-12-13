@@ -84,6 +84,32 @@ export const JapaneseStudySchema = z.object({
 });
 export type JapaneseStudy = z.infer<typeof JapaneseStudySchema>;
 
+export const ARTICLE_TOPICS = [
+  "시사·사회",
+  "정치",
+  "경제",
+  "국제",
+  "과학·기술",
+  "환경",
+  "문화·예술",
+  "인문·철학",
+  "역사",
+  "교육",
+  "언어·글쓰기",
+  "생활·건강",
+  "스포츠",
+  "기타",
+] as const;
+export const ArticleTopicSchema = z.enum(ARTICLE_TOPICS);
+export type ArticleTopic = z.infer<typeof ArticleTopicSchema>;
+
+/** AI-assigned archive label stored in `articles.reference_points.label` (ADR 0008). */
+export const ArticleLabelSchema = z.object({
+  topic: ArticleTopicSchema,
+  headlineKo: z.string().min(1).max(60),
+});
+export type ArticleLabel = z.infer<typeof ArticleLabelSchema>;
+
 /** One self-timed reading of an article, stored in `articles.reference_points.readingLogs` (ADR 0007). */
 export const ReadingLogSchema = z.object({
   seconds: z.number().int().min(1).max(6 * 60 * 60),
@@ -147,6 +173,7 @@ export interface Article {
   referencePoints: ReferencePoints | null;
   japaneseStudy?: JapaneseStudy | null;
   readingLogs?: ReadingLog[];
+  label?: ArticleLabel | null;
   archivedAt: string | null;
   createdAt: string;
   updatedAt: string;

@@ -17,6 +17,19 @@ export default function ChangelogPage() {
       <div className="space-y-4">
         <article className="rounded-2xl border border-border bg-surface p-6">
           <div className="flex items-baseline justify-between">
+            <h2 className="font-serif text-lg font-bold">v0.7.0 — 한눈에 보이는 서재와 일본어 줄바꿈 개선</h2>
+            <span className="text-xs text-muted">2026-12-13</span>
+          </div>
+          <ul className="mt-3 list-disc space-y-1.5 pl-4 text-sm leading-relaxed text-muted">
+            <li>서재의 글마다 주제(시사·사회, 경제, 환경 등)와 한국어 제목을 자동으로 붙여요</li>
+            <li>서재 목록에 읽은 시간과 ‘이해 · 표현’ 점수를 알아보기 쉽게 표시해요</li>
+            <li>일본어 본문이 문장 중간이나 쉼표 앞에서 어색하게 끊기던 줄바꿈을 바로잡았어요</li>
+            <li>N1 분석 항목마다 ‘사전 ↗’ 링크로 네이버 일본어사전 검색 결과를 바로 열 수 있어요</li>
+          </ul>
+        </article>
+
+        <article className="rounded-2xl border border-border bg-surface p-6">
+          <div className="flex items-baseline justify-between">
             <h2 className="font-serif text-lg font-bold">v0.6.0 — 원할 때만 재는 읽기 시간과 속도 추세</h2>
             <span className="text-xs text-muted">2026-12-13</span>
           </div>

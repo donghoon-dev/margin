@@ -1,5 +1,6 @@
 import {
   AnnotationKindSchema,
+  ArticleLabelSchema,
   CardTypeSchema,
   JapaneseStudySchema,
   LanguageSchema,
@@ -27,6 +28,7 @@ export function mapArticleRow(row: Record<string, any>): Article {
   const refParsed = rawRef ? ReferencePointsSchema.safeParse(rawRef) : null;
   const jaStudyParsed =
     rawRef && rawRef.jaStudy ? JapaneseStudySchema.safeParse(rawRef.jaStudy) : null;
+  const labelParsed = rawRef?.label ? ArticleLabelSchema.safeParse(rawRef.label) : null;
   const readingLogs = Array.isArray(rawRef?.readingLogs)
     ? rawRef.readingLogs
         .map((l) => ReadingLogSchema.safeParse(l))
@@ -47,6 +49,7 @@ export function mapArticleRow(row: Record<string, any>): Article {
     referencePoints: refParsed?.success ? refParsed.data : null,
     japaneseStudy: jaStudyParsed?.success ? jaStudyParsed.data : null,
     readingLogs,
+    label: labelParsed?.success ? labelParsed.data : null,
     archivedAt: typeof row.archived_at === "string" ? row.archived_at : null,
     createdAt: String(row.created_at),
     updatedAt: String(row.updated_at),

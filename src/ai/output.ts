@@ -1,5 +1,7 @@
 import { z } from "zod";
 import {
+  ARTICLE_TOPICS,
+  ArticleLabelSchema,
   computeAxisScores,
   GradingResultSchema,
   JapaneseStudyCategorySchema,
@@ -332,4 +334,46 @@ export function parseJapaneseStudy(raw: string): JapaneseStudy {
     throw new AIError("invalid_output", "Japanese study items failed validation");
   }
   return checked.data;
+}
+
+export const articleLabelsJsonSchema = {
+  type: "object",
+  properties: {
+    labels: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: {
+          id: { type: "string" },
+          topic: { type: "string", enum: [...ARTICLE_TOPICS] },
+          headlineKo: { type: "string" },
+        },
+        required: ["id", "topic", "headlineKo"],
+      },
+    },
+  },
+  required: ["labels"],
+};
+
+export function parseArticleLabels(
+  raw: string,
+  knownIds: ReadonlySet<string>,
+): { id: string; topic: (typeof ARTICLE_TOPICS)[number]; headlineKo: string }[] {
+  const json = parseRawJson(raw) as Record<string, unknown> | null;
+  if (!json || typeof json !== "object" || !Array.isArray(json.labels)) {
+    throw new AIError("invalid_output", "Article label output is invalid");
+  }
+  const out: { id: string; topic: (typeof ARTICLE_TOPICS)[number]; headlineKo: string }[] = [];
+  for (const entry of json.labels) {
+    if (!entry || typeof entry !== "object") continue;
+    const obj = entry as Record<string, unknown>;
+    const id = typeof obj.id === "string" ? obj.id.trim() : "";
+    if (!knownIds.has(id)) continue;
+    const checked = ArticleLabelSchema.safeParse({
+      topic: obj.topic,
+      headlineKo: typeof obj.headlineKo === "string" ? obj.headlineKo.trim().slice(0, 60) : "",
+    });
+    if (checked.success) out.push({ id, ...checked.data });
+  }
+  return out;
 }

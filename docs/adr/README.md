@@ -19,3 +19,4 @@ Both engineering architecture choices and product/domain trade-offs are recorded
 | [0005](./0005-in-app-srs-and-quote-anchored-annotations.md) | Self-Contained In-App SRS and Paragraph + Quote-Anchored Margin Annotations | Engineering & Product | Accepted |
 | [0006](./0006-korean-only-writing-and-single-call-grading.md) | Korean-Only Output Composition and Single-Call Critical-Path Grading | Engineering & Product | Accepted |
 | [0007](./0007-optional-self-timed-reading-logs.md) | Optional Self-Timed Reading Logs Stored per Article | Engineering & Product | Accepted |
+| [0008](./0008-ai-archive-labels-and-dictionary-links.md) | AI Archive Labels and Naver Dictionary Search Links | Engineering & Product | Accepted |
