@@ -12,6 +12,7 @@ import {
 import type { ReadingSpeedSummary, TrackTrendSummary } from "@/domain/stats";
 import { estimateReadingMinutes, formatDurationKo, readingUnitLabelKo } from "@/domain/text";
 import { labelUnlabeledArticlesAction } from "@/server/actions";
+import { safe } from "@/lib/safe-action";
 import type { ArticleSummaryItem } from "@/server/data";
 
 export function ArchiveView({
@@ -40,7 +41,7 @@ export function ArchiveView({
   useEffect(() => {
     if (!hasUnlabeled || labelingRef.current) return;
     labelingRef.current = true;
-    void labelUnlabeledArticlesAction().then((res) => {
+    void safe(labelUnlabeledArticlesAction)().then((res) => {
       if (res.ok && res.data.labeled > 0) router.refresh();
     });
   }, [hasUnlabeled, router]);

@@ -1,7 +1,14 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { buildQuoteAnchor, resolveQuoteRange, segmentParagraphHighlights } from "./anchors";
 import { CURATED_READINGS, getCuratedReadingMeta } from "./curated-readings";
-import { formatJapaneseStudyCard, naverJaDictSearchUrl } from "./japanese-study";
+import {
+  appendExampleToBack,
+  cardHasExample,
+  findMatchingCard,
+  formatJapaneseStudyCard,
+  naverJaDictSearchUrl,
+} from "./japanese-study";
+import { safe, STALE_ACTION_ERROR_KO } from "@/lib/safe-action";
 import { computeAxisScores } from "./schemas";
 import { mapArticleRow } from "@/server/rows";
 import { previewIntervalsKo, scheduleCardReview } from "./srs";
@@ -380,5 +387,54 @@ describe("archive labels and dictionary links", () => {
       updated_at: "2026-12-13T00:00:00.000Z",
     });
     expect(invalid.label).toBeNull();
+  });
+});
+
+describe("vocabulary card de-duplication", () => {
+  const card = (frontText: string, backText: string, language = "ja") => ({
+    language,
+    frontText,
+    backText,
+  });
+
+  it("matches identical fronts and kana/kanji variants but not kanji homophones", () => {
+    const deck = [
+      card("〜ざるをえない", "하지 않을 수 없다"),
+      card("機会", "[읽기: きかい] 기회"),
+      card("Resilience", "회복력", "en"),
+    ];
+    expect(findMatchingCard(deck, "〜ざるを得ない", "ざるをえない", "ja")?.frontText).toBe("〜ざるをえない");
+    expect(findMatchingCard(deck, "ざるをえない", null, "ja")?.frontText).toBe("〜ざるをえない");
+    expect(findMatchingCard(deck, "きかい", null, "ja")?.frontText).toBe("機会");
+    expect(findMatchingCard(deck, "機械", "きかい", "ja")).toBeNull();
+    expect(findMatchingCard(deck, " resilience ", null, "en")?.frontText).toBe("Resilience");
+    expect(findMatchingCard(deck, "resilience", null, "ja")).toBeNull();
+  });
+
+  it("appends a new example once and detects existing examples", () => {
+    const back = "[읽기: ざるをえない] 하지 않을 수 없다";
+    const next = appendExampleToBack(back, "行かざるを得ない。", "가지 않을 수 없다.");
+    expect(next).toContain("＋ 예문: 行かざるを得ない。");
+    expect(next).toContain("해석: 가지 않을 수 없다.");
+    expect(appendExampleToBack(next!, "行かざるを得ない。", "")).toBeNull();
+    expect(appendExampleToBack(back, "あ".repeat(2000), "", 1500)).toBeNull();
+    expect(cardHasExample({ backText: next!, contextSentence: "" }, "行かざるを得ない。")).toBe(true);
+    expect(cardHasExample({ backText: back, contextSentence: "認めざるを得ない。" }, "認めざるを得ない。")).toBe(true);
+    expect(cardHasExample({ backText: back, contextSentence: "" }, "認めざるを得ない。")).toBe(false);
+  });
+});
+
+describe("safe server action wrapper", () => {
+  it("turns a thrown stale-deployment failure into an ok:false result", async () => {
+    const failing = safe(async () => {
+      throw new Error("Failed to find Server Action");
+    });
+    const silenced = vi.spyOn(console, "error").mockImplementation(() => {});
+    await expect(failing()).resolves.toEqual({ ok: false, error: STALE_ACTION_ERROR_KO });
+    silenced.mockRestore();
+    await expect(safe(async (n: number) => ({ ok: true as const, data: n * 2 }))(21)).resolves.toEqual({
+      ok: true,
+      data: 42,
+    });
   });
 });

@@ -10,6 +10,7 @@ import {
 import { isLikelyUrl } from "@/domain/text";
 import { downscaleImageForOcr } from "@/lib/downscale-image";
 import { extractOcrAction, magicIngestAction } from "@/server/actions";
+import { safe } from "@/lib/safe-action";
 
 export function MagicIngestBox({
   initialInput = "",
@@ -45,7 +46,7 @@ export function MagicIngestBox({
     setNotice(null);
     try {
       const scaled = await downscaleImageForOcr(file);
-      const res = await extractOcrAction({
+      const res = await safe(extractOcrAction)({
         mimeType: scaled.mimeType,
         base64: scaled.base64,
         hint: sourceLabel || undefined,
@@ -78,7 +79,7 @@ export function MagicIngestBox({
 
     setSubmitting(true);
     setError(null);
-    const res = await magicIngestAction({
+    const res = await safe(magicIngestAction)({
       rawInput,
       title: title.trim() || undefined,
       language: langOverride === "auto" ? undefined : langOverride,

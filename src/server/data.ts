@@ -124,6 +124,8 @@ export interface ArticleDetailBundle {
   annotations: Annotation[];
   outputs: OutputWithFeedback[];
   cards: SrsCard[];
+  /** All cards in the article's language (Japanese only), for cross-article duplicate checks. */
+  libraryCards: SrsCard[];
 }
 
 export async function getArticleDetail(articleId: string): Promise<ArticleDetailBundle | null> {
@@ -151,12 +153,25 @@ export async function getArticleDetail(articleId: string): Promise<ArticleDetail
   ]);
 
   if (!articleRes.data) return null;
+  const article = mapArticleRow(articleRes.data);
+
+  let libraryCards: SrsCard[] = [];
+  if (article.language === "ja") {
+    const { data: libRows } = await supabase
+      .from("cards")
+      .select("*")
+      .eq("language", "ja")
+      .order("created_at", { ascending: false })
+      .limit(2000);
+    libraryCards = (libRows ?? []).map(mapCardRow);
+  }
 
   return {
-    article: mapArticleRow(articleRes.data),
+    article,
     annotations: (annotationsRes.data ?? []).map(mapAnnotationRow),
     outputs: (outputsRes.data ?? []).map(mapOutputWithFeedbackRow),
     cards: (cardsRes.data ?? []).map(mapCardRow),
+    libraryCards,
   };
 }
 

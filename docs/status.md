@@ -8,10 +8,14 @@
 - **Service Name**: **`Margin`** (`margin`) — *"읽고, 적고, 내 것으로."*
 - **Production URL**: `https://margin-mu-pink.vercel.app`
 - **Repository**: `https://github.com/donghoon-dev/margin`
-- **Working Tree / Verification**: `typecheck`, `lint`, `test` (27/27), and `build` passing.
+- **Working Tree / Verification**: `typecheck`, `lint`, `test` (30/30), and `build` passing.
 
 ## Completed Recently
 
+- **Shipped `v0.8.0` Cross-Article Vocabulary De-duplication & Visible Action Failures**:
+  - **Stale-deploy action failures (`src/lib/safe-action.ts`)**: Pages opened before a deploy call server action ids the new build no longer has (Vercel log: `Failed to find Server Action … older or newer deployment`). The call throws instead of returning `ActionResult`, so buttons like `AI 단어장` silently did nothing. Every client action call is now wrapped in `safe(...)`, which returns a Korean "새로고침" error. The reader's inline error moved from the bottom of the article to a fixed toast.
+  - **Duplicate rules (`findMatchingCard` in `src/domain/japanese-study.ts`)**: Same language, and either the normalized fronts are equal (NFKC, case, `〜`, spaces) or one card's front equals the other's `[읽기: …]` reading (`〜ざるを得ない` = `〜ざるをえない`). Reading-to-reading matches are excluded so kanji homophones (`機会`/`機械`) stay separate.
+  - **Where it applies**: `saveJapaneseStudyCardsAction` and `quickCreateVocabCardAction` (which now skips the Gemini call and toasts `이미 단어장에 있어요`). The reader loads all Japanese cards (`libraryCards`) so N1 items already saved from other articles show `담김 ✓` up front. If this article's example is new, the item offers `+ 예문` (`appendExampleToCardAction` appends `＋ 예문 / 해석` to the card back, max 1500 chars).
 - **Shipped `v0.7.1` Thesis and Summary Shown Side by Side (`src/app/articles/[id]/output-feedback.tsx`)**: The reader used to render only `outputs[0]`, so submitting a summary after a thesis pushed the thesis into the collapsed "이전 제출" list (data was never lost). The reader now renders one `OutputFeedbackBlock` per track (thesis first), each with its own scores, `다듬어 다시 쓰기`, details toggle, and same-track history. A missing track is offered as `전체 요약 쓰기` / `한 줄 핵심 쓰기`.
 - **Shipped `v0.7.0` Archive Labels, Japanese Line Breaking & Dictionary Links ([ADR 0008](./adr/0008-ai-archive-labels-and-dictionary-links.md))**:
   - **Japanese line breaking (`src/app/globals.css`)**: The global `word-break: keep-all` (meant for Korean) made Japanese sentences unbreakable runs that wrapped only after `、。・` or at arbitrary overflow points (orphan `、`). Elements tagged `lang="ja"` (reader title/body, N1 items, archive titles) now use `word-break: normal; line-break: strict`.
@@ -57,6 +61,7 @@
 
 ## Attempted Approaches & Dead Ends (Do Not Repeat)
 
+- **Calling server actions without a try/catch on the client**: After every Vercel deploy, tabs left open on the old build throw `Failed to find Server Action` instead of returning `{ ok: false }`, which looks like a dead button. Always call actions through `safe()` from `src/lib/safe-action.ts`.
 - **Supabase Data API `PGRST106: Invalid schema: margin` after initial schema exposure**: Adding `margin` under *Integrations → Data API → Settings → Exposed schemas* updated Supabase's control-plane `config/postgrest` (`db_schema = "public,graphql_public,cadence,margin"`), but the running PostgREST worker booted before propagation with only `10 Relations` (`public` + `cadence`), returning `HTTP 406` (`Invalid schema: margin`) on `/rest/v1/*`. Running `NOTIFY pgrst, 'reload config'; NOTIFY pgrst, 'reload schema';` in SQL Editor did **not** pick up the new schema because Supabase passes `db_schema` via PostgREST process config rather than `pg_db_role_setting`. Toggling `margin` off → Save → on → Save in Data API Settings restarted PostgREST (`SIGTERM`) and loaded all `16 Relations, 24 Relationships`. Always verify `/logs/postgrest-logs` relation count after exposing a new Postgres schema.
 - **`next/font/google` (`Gowun_Batang`) offline build failure**: `next/font/google` performs a build-time HTTP fetch to `fonts.googleapis.com`, causing `next build` to fail inside offline sandboxes or air-gapped CI. Loading `Gowun Batang` via `<link rel="stylesheet">` alongside Pretendard CDN in `src/app/layout.tsx` keeps offline and production builds 100% deterministic.
 - **Turbopack `@tailwindcss/turbopack` partial `.next` cache after sandboxed panic**: `@tailwindcss/turbopack` spawns a child CSS loader IPC worker blocked inside restricted macOS sandboxes; if a sandboxed `next build` panics, run `rm -rf .next` before running `next build` unsandboxed so stale partial Turbopack cache entries do not replay the panic.

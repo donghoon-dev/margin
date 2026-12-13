@@ -9,6 +9,7 @@ import {
 } from "@/domain/curated-readings";
 import { LANGUAGE_LABELS_KO } from "@/domain/schemas";
 import { createArticleAction } from "@/server/actions";
+import { safe } from "@/lib/safe-action";
 
 export type ExistingCuratedLookup = Record<
   string,
@@ -55,7 +56,7 @@ export function SampleArticleButtons({
     setError(null);
     startTransition(async () => {
       try {
-        const res = await createArticleAction({
+        const res = await safe(createArticleAction)({
           title: item.title,
           sourceType: item.sourceType,
           sourceLabel: item.sourceLabel,

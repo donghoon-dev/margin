@@ -4,7 +4,11 @@ import { revalidatePath } from "next/cache";
 import { after } from "next/server";
 import { getAIProvider, toKoreanAIErrorMessage } from "@/ai";
 import { CURATED_READINGS } from "@/domain/curated-readings";
-import { formatJapaneseStudyCard } from "@/domain/japanese-study";
+import {
+  appendExampleToBack,
+  findMatchingCard,
+  formatJapaneseStudyCard,
+} from "@/domain/japanese-study";
 import {
   AnnotationKindSchema,
   CardTypeSchema,
@@ -437,7 +441,7 @@ export async function quickCreateVocabCardAction(input: {
   term: string;
   contextSentence: string;
   articleLanguage: Language;
-}): Promise<ActionResult<{ card: SrsCard; meaningPreview: string }>> {
+}): Promise<ActionResult<{ card: SrsCard; meaningPreview: string; alreadyExisted: boolean }>> {
   await requireUser();
   const cleanTerm = input.term.trim();
   if (!cleanTerm) {
@@ -445,6 +449,26 @@ export async function quickCreateVocabCardAction(input: {
   }
   if (cleanTerm.length > 140) {
     return { ok: false, error: "단어나 표현은 한 구절 이내로 짧게 선택해 주세요." };
+  }
+
+  // Skip the AI call entirely when the same word is already in the deck (any article).
+  const supabase = await createClient();
+  const { data: sameLangRows } = await supabase
+    .from("cards")
+    .select("*")
+    .eq("language", input.articleLanguage)
+    .limit(2000);
+  const existing = findMatchingCard(
+    (sameLangRows ?? []).map(mapCardRow),
+    cleanTerm,
+    null,
+    input.articleLanguage,
+  );
+  if (existing) {
+    return {
+      ok: true,
+      data: { card: existing, meaningPreview: "이미 단어장에 있어요", alreadyExisted: true },
+    };
   }
 
   try {
@@ -476,11 +500,53 @@ export async function quickCreateVocabCardAction(input: {
       data: {
         card: created.data,
         meaningPreview: explained.meaningKo,
+        alreadyExisted: false,
       },
     };
   } catch (err) {
     return { ok: false, error: toKoreanAIErrorMessage(err) };
   }
+}
+
+/**
+ * Adds this article's example sentence to an existing card (same word met in a new context).
+ */
+export async function appendExampleToCardAction(input: {
+  cardId: string;
+  exampleJa: string;
+  exampleKo: string;
+}): Promise<ActionResult<SrsCard>> {
+  await requireUser();
+  const supabase = await createClient();
+  const { data: row, error: fetchErr } = await supabase
+    .from("cards")
+    .select("*")
+    .eq("id", input.cardId)
+    .single();
+  if (fetchErr || !row) return { ok: false, error: "카드를 찾지 못했어요." };
+
+  const card = mapCardRow(row);
+  const nextBack = appendExampleToBack(
+    card.backText,
+    input.exampleJa.slice(0, 400),
+    input.exampleKo.slice(0, 400),
+  );
+  if (nextBack === null) {
+    return card.backText.includes(input.exampleJa.trim())
+      ? { ok: true, data: card }
+      : { ok: false, error: "카드 뒷면이 가득 차서 예문을 더 담을 수 없어요." };
+  }
+
+  const { data, error } = await supabase
+    .from("cards")
+    .update({ back_text: nextBack })
+    .eq("id", card.id)
+    .select("*")
+    .single();
+  if (error || !data) return { ok: false, error: "예문을 저장하지 못했어요." };
+
+  revalidatePath("/review");
+  return { ok: true, data: mapCardRow(data) };
 }
 
 export async function reviewCardAction(input: {
@@ -927,12 +993,14 @@ export async function saveJapaneseStudyCardsAction(input: {
   const supabase = await createClient();
   const { data: existingRows } = await supabase
     .from("cards")
-    .select("front_text")
+    .select("front_text, back_text")
     .eq("language", "ja");
 
-  const existingFronts = new Set(
-    (existingRows ?? []).map((r) => String(r.front_text ?? "").trim()),
-  );
+  const known = (existingRows ?? []).map((r) => ({
+    language: "ja",
+    frontText: String(r.front_text ?? ""),
+    backText: String(r.back_text ?? ""),
+  }));
 
   const dueIso = new Date().toISOString();
   const toInsert = [];
@@ -940,11 +1008,11 @@ export async function saveJapaneseStudyCardsAction(input: {
 
   for (const item of validItems) {
     const draft = formatJapaneseStudyCard(item);
-    if (!draft.frontText || existingFronts.has(draft.frontText)) {
+    if (!draft.frontText || findMatchingCard(known, draft.frontText, item.reading, "ja")) {
       skippedCount += 1;
       continue;
     }
-    existingFronts.add(draft.frontText);
+    known.push({ language: "ja", frontText: draft.frontText, backText: draft.backText });
     toInsert.push({
       user_id: user.id,
       article_id: input.articleId,

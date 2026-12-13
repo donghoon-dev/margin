@@ -24,11 +24,12 @@ import {
   type OutputWithFeedback,
   type SrsCard,
 } from "@/domain/schemas";
-import { naverJaDictSearchUrl } from "@/domain/japanese-study";
+import { cardHasExample, findMatchingCard, naverJaDictSearchUrl } from "@/domain/japanese-study";
 import { estimateReadingMinutes, extractContextSentence } from "@/domain/text";
 import {
   addAnnotationAction,
   analyzeJapaneseArticleAction,
+  appendExampleToCardAction,
   deleteAnnotationAction,
   deleteArticleAction,
   deleteCardAction,
@@ -37,6 +38,7 @@ import {
   submitOutputAndGradeAction,
   updateParagraphAction,
 } from "@/server/actions";
+import { safe } from "@/lib/safe-action";
 import { OutputFeedbackBlock } from "./output-feedback";
 import { ReadingTimer } from "./reading-timer";
 
@@ -83,11 +85,13 @@ export function ReaderWorkspace({
   initialAnnotations,
   initialOutputs,
   initialCards,
+  initialLibraryCards,
 }: {
   initialArticle: Article;
   initialAnnotations: Annotation[];
   initialOutputs: OutputWithFeedback[];
   initialCards: SrsCard[];
+  initialLibraryCards: SrsCard[];
 }) {
   const router = useRouter();
   const paragraphRefs = useRef<(HTMLParagraphElement | null)[]>([]);
@@ -98,6 +102,8 @@ export function ReaderWorkspace({
   const [annotations, setAnnotations] = useState(initialAnnotations);
   const [outputs, setOutputs] = useState(initialOutputs);
   const [cards, setCards] = useState(initialCards);
+  // Cards from every article in this language, for cross-article duplicate checks.
+  const [libraryCards, setLibraryCards] = useState(initialLibraryCards);
 
   // Quiet top menu & paragraph typo edit mode
   const [menuOpen, setMenuOpen] = useState(false);
@@ -253,7 +259,7 @@ export function ReaderWorkspace({
 
     setSavingVocab(true);
     setInlineError(null);
-    const res = await quickCreateVocabCardAction({
+    const res = await safe(quickCreateVocabCardAction)({
       articleId: article.id,
       term,
       contextSentence: extractContextSentence(paragraph, term),
@@ -266,9 +272,14 @@ export function ReaderWorkspace({
       return;
     }
 
-    setCards((prev) => [res.data.card, ...prev]);
     setSelection(null);
     window.getSelection()?.removeAllRanges();
+    if (res.data.alreadyExisted) {
+      setCardToast({ cardId: null, term: res.data.card.frontText, meaning: res.data.meaningPreview });
+      return;
+    }
+    setCards((prev) => [res.data.card, ...prev]);
+    setLibraryCards((prev) => [res.data.card, ...prev]);
     setCardToast({
       cardId: res.data.card.id,
       term: res.data.card.frontText,
@@ -280,8 +291,9 @@ export function ReaderWorkspace({
     if (!cardToast || !cardToast.cardId) return;
     const targetId = cardToast.cardId;
     setCardToast(null);
-    const res = await deleteCardAction(targetId);
+    const res = await safe(deleteCardAction)(targetId);
     if (res.ok) {
+      setLibraryCards((prev) => prev.filter((c) => c.id !== targetId));
       setCards((prev) => prev.filter((c) => c.id !== targetId));
     }
   }
@@ -302,7 +314,7 @@ export function ReaderWorkspace({
     }
 
     setAnalyzingJa(true);
-    const res = await analyzeJapaneseArticleAction({
+    const res = await safe(analyzeJapaneseArticleAction)({
       articleId: article.id,
       force: opts?.force,
     });
@@ -320,7 +332,7 @@ export function ReaderWorkspace({
     if (savingStudyKey || savingAllStudy) return;
     setSavingStudyKey(item.surface);
     setJaError(null);
-    const res = await saveJapaneseStudyCardsAction({
+    const res = await safe(saveJapaneseStudyCardsAction)({
       articleId: article.id,
       items: [item],
     });
@@ -334,19 +346,42 @@ export function ReaderWorkspace({
     const added = res.data.addedCards[0];
     if (added) {
       setCards((prev) => [added, ...prev]);
+      setLibraryCards((prev) => [added, ...prev]);
       setCardToast({
         cardId: added.id,
         term: added.frontText,
         meaning: item.meaningKo,
       });
+    } else if (res.data.skippedCount > 0) {
+      setCardToast({ cardId: null, term: item.surface, meaning: "이미 단어장에 있어요" });
     }
+  }
+
+  async function handleAppendStudyExample(item: JapaneseStudyItem, card: SrsCard) {
+    if (savingStudyKey || savingAllStudy) return;
+    setSavingStudyKey(item.surface);
+    setJaError(null);
+    const res = await safe(appendExampleToCardAction)({
+      cardId: card.id,
+      exampleJa: item.exampleJa,
+      exampleKo: item.exampleKo,
+    });
+    setSavingStudyKey(null);
+    if (!res.ok) {
+      setJaError(res.error);
+      return;
+    }
+    const replace = (list: SrsCard[]) => list.map((c) => (c.id === res.data.id ? res.data : c));
+    setLibraryCards(replace);
+    setCards(replace);
+    setCardToast({ cardId: null, term: item.surface, meaning: "이 글의 예문을 기존 카드에 더했어요" });
   }
 
   async function handleAddAllUnsavedStudyItems(unsaved: JapaneseStudyItem[]) {
     if (unsaved.length === 0 || savingAllStudy || savingStudyKey) return;
     setSavingAllStudy(true);
     setJaError(null);
-    const res = await saveJapaneseStudyCardsAction({
+    const res = await safe(saveJapaneseStudyCardsAction)({
       articleId: article.id,
       items: unsaved,
     });
@@ -359,6 +394,7 @@ export function ReaderWorkspace({
 
     if (res.data.addedCards.length > 0) {
       setCards((prev) => [...res.data.addedCards, ...prev]);
+      setLibraryCards((prev) => [...res.data.addedCards, ...prev]);
       setCardToast({
         cardId: null,
         term: `N1 표현 ${res.data.addedCards.length}개`,
@@ -384,7 +420,7 @@ export function ReaderWorkspace({
     if (!noteComposer) return;
     setSavingNote(true);
     setInlineError(null);
-    const res = await addAnnotationAction({
+    const res = await safe(addAnnotationAction)({
       articleId: article.id,
       paragraphIndex: noteComposer.paragraphIndex,
       quoteText: noteComposer.anchor.quoteText,
@@ -403,7 +439,7 @@ export function ReaderWorkspace({
   }
 
   async function handleDeleteNote(annotationId: string) {
-    const res = await deleteAnnotationAction({ annotationId, articleId: article.id });
+    const res = await safe(deleteAnnotationAction)({ annotationId, articleId: article.id });
     if (res.ok) {
       setAnnotations((prev) => prev.filter((a) => a.id !== annotationId));
     }
@@ -413,7 +449,7 @@ export function ReaderWorkspace({
     if (editingParaIdx === null) return;
     setSavingEdit(true);
     setInlineError(null);
-    const res = await updateParagraphAction({
+    const res = await safe(updateParagraphAction)({
       articleId: article.id,
       paragraphIndex: editingParaIdx,
       text: editingParaText,
@@ -442,7 +478,7 @@ export function ReaderWorkspace({
       feedbackRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
     }, 60);
 
-    const res = await submitOutputAndGradeAction({
+    const res = await safe(submitOutputAndGradeAction)({
       articleId: article.id,
       outputType: submittedType,
       outputLanguage: "ko",
@@ -478,7 +514,7 @@ export function ReaderWorkspace({
   }
 
   async function handleDeleteArticle() {
-    const res = await deleteArticleAction(article.id);
+    const res = await safe(deleteArticleAction)(article.id);
     if (res.ok) {
       router.push("/today");
     }
@@ -509,10 +545,10 @@ export function ReaderWorkspace({
     setSheetOpen(true);
   }
 
-  const savedCardFronts = new Set(cards.map((c) => c.frontText.trim()));
-  const unsavedJaItems = (japaneseStudy?.items ?? []).filter(
-    (it) => !savedCardFronts.has(it.surface.trim()),
-  );
+  const knownCards = [...cards, ...libraryCards];
+  const matchStudyCard = (it: JapaneseStudyItem) =>
+    findMatchingCard(knownCards, it.surface, it.reading, "ja");
+  const unsavedJaItems = (japaneseStudy?.items ?? []).filter((it) => !matchStudyCard(it));
   const filteredJaItems = (japaneseStudy?.items ?? []).filter(
     (it) => jaFilter === "all" || it.category === jaFilter,
   );
@@ -861,7 +897,6 @@ export function ReaderWorkspace({
           );
         })}
 
-        {inlineError && <p className="text-xs text-bad">{inlineError}</p>}
       </article>
 
       {/* JLPT N1 Grammar, Expressions & Vocabulary Study Section (Japanese articles only) */}
@@ -972,7 +1007,11 @@ export function ReaderWorkspace({
 
                   <ul className="divide-y divide-border/60">
                     {filteredJaItems.map((item) => {
-                      const alreadySaved = savedCardFronts.has(item.surface.trim());
+                      const matchedCard = matchStudyCard(item);
+                      const canAppendExample =
+                        matchedCard !== null &&
+                        matchedCard.articleId !== article.id &&
+                        !cardHasExample(matchedCard, item.exampleJa);
                       const isSavingThis = savingStudyKey === item.surface;
                       const showReading =
                         Boolean(item.reading) && item.reading.trim() !== item.surface.trim();
@@ -1008,8 +1047,19 @@ export function ReaderWorkspace({
                               )}
                             </div>
 
-                            {alreadySaved ? (
-                              <span className="shrink-0 text-[11px] text-muted">담김 ✓</span>
+                            {matchedCard ? (
+                              canAppendExample ? (
+                                <button
+                                  type="button"
+                                  disabled={isSavingThis || savingAllStudy}
+                                  onClick={() => void handleAppendStudyExample(item, matchedCard)}
+                                  className="shrink-0 text-[11px] text-muted hover:text-accent disabled:opacity-50"
+                                >
+                                  {isSavingThis ? "저장 중…" : "담김 ✓ · + 예문"}
+                                </button>
+                              ) : (
+                                <span className="shrink-0 text-[11px] text-muted">담김 ✓</span>
+                              )
                             ) : (
                               <button
                                 type="button"
@@ -1161,6 +1211,26 @@ export function ReaderWorkspace({
             </div>
           ))}
         </section>
+      )}
+
+      {/* Fixed error toast so failures from the selection pill are visible where the user is looking */}
+      {inlineError && (
+        <div
+          role="alert"
+          className="fixed inset-x-0 bottom-20 z-40 flex justify-center px-4 pb-[env(safe-area-inset-bottom)]"
+        >
+          <div className="flex max-w-md items-center gap-3 rounded-2xl border border-bad/30 bg-surface px-4 py-2.5 text-xs text-bad shadow-lg">
+            <span>{inlineError}</span>
+            <button
+              type="button"
+              aria-label="닫기"
+              onClick={() => setInlineError(null)}
+              className="shrink-0 text-muted hover:text-foreground"
+            >
+              ✕
+            </button>
+          </div>
+        </div>
       )}
 
       {/* Floating Selection Pill (Fixed near bottom, zero layout shift) */}

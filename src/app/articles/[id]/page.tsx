@@ -31,6 +31,7 @@ async function ArticleLoader({ params }: { params: Promise<{ id: string }> }) {
       initialAnnotations={bundle.annotations}
       initialOutputs={bundle.outputs}
       initialCards={bundle.cards}
+      initialLibraryCards={bundle.libraryCards}
     />
   );
 }

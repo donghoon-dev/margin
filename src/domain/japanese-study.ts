@@ -45,3 +45,71 @@ export function naverJaDictSearchUrl(surface: string): string | null {
   if (!query) return null;
   return `https://ja.dict.naver.com/#/search?query=${encodeURIComponent(query)}`;
 }
+
+/** Normalizes a card front or reading for duplicate detection (width, case, 〜 placeholders, spaces). */
+export function normalizeCardKey(text: string): string {
+  return text
+    .normalize("NFKC")
+    .replace(/[〜～~]/g, "")
+    .replace(/\s+/g, "")
+    .toLowerCase();
+}
+
+/** Reads the `[읽기: …]` hiragana reading stored at the start of Japanese card backs. */
+export function extractCardReading(backText: string): string | null {
+  const m = backText.match(/\[읽기:\s*([^\]]+)\]/);
+  return m ? m[1].trim() : null;
+}
+
+export interface DedupeCardLike {
+  language: string;
+  frontText: string;
+  backText: string;
+}
+
+/**
+ * Finds an existing card that is the same word/pattern. Matches identical fronts, or one card's
+ * front against the other's reading (`〜ざるを得ない` vs `〜ざるをえない`). Reading-to-reading is
+ * deliberately not matched so kanji homophones (機会/機械) stay separate cards.
+ */
+export function findMatchingCard<T extends DedupeCardLike>(
+  cards: readonly T[],
+  front: string,
+  reading: string | null,
+  language: string,
+): T | null {
+  const f = normalizeCardKey(front);
+  if (!f) return null;
+  const r = reading ? normalizeCardKey(reading) : "";
+  for (const card of cards) {
+    if (card.language !== language) continue;
+    const cf = normalizeCardKey(card.frontText);
+    if (cf === f || (r && cf === r)) return card;
+    const cr = extractCardReading(card.backText);
+    if (cr && normalizeCardKey(cr) === f) return card;
+  }
+  return null;
+}
+
+/** True when the card already carries this example sentence (front context or appended back). */
+export function cardHasExample(card: { backText: string; contextSentence: string }, exampleJa: string): boolean {
+  const ex = exampleJa.trim();
+  if (!ex) return true;
+  return card.contextSentence.includes(ex) || card.backText.includes(ex);
+}
+
+/** Appends another context example to a card back, or returns null if it is already there / too long. */
+export function appendExampleToBack(
+  backText: string,
+  exampleJa: string,
+  exampleKo: string,
+  maxLength = 1500,
+): string | null {
+  const ex = exampleJa.trim();
+  if (!ex || backText.includes(ex)) return null;
+  const block = [`＋ 예문: ${ex}`, exampleKo.trim() ? `  해석: ${exampleKo.trim()}` : ""]
+    .filter(Boolean)
+    .join("\n");
+  const next = `${backText.trim()}\n\n${block}`;
+  return next.length <= maxLength ? next : null;
+}

@@ -59,3 +59,5 @@
 - Rejected scraping Naver's dictionary for JLPT levels (no public API, terms, opaque entry ids); added `사전 ↗` search links instead and recorded open-data stars as an Open Decision.
 - Shipped **`v0.7.0`**: AI topic + Korean headline archive labels with batched backfill, readable `이해/표현` scores and reading time in the archive list (27/27 tests passing) ([ADR 0008](./adr/0008-ai-archive-labels-and-dictionary-links.md)).
 - Fixed the reader hiding the one-line thesis after a full summary was graded (only the newest output was rendered); shipped **`v0.7.1`** with per-track feedback blocks.
+- Investigated "AI 단어장 does nothing" via Vercel runtime logs: one `Failed to find Server Action` warning from a tab opened before the `v0.7.1` deploy, plus no surfaced error. Added the `safe()` action wrapper and a fixed reader error toast.
+- Shipped **`v0.8.0`**: cross-article vocabulary de-duplication (front or kana-reading match), `+ 예문` to add a new context sentence to an existing card, and AI 단어장 skipping Gemini for words already in the deck (30/30 tests).

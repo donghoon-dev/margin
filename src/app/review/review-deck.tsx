@@ -19,6 +19,7 @@ import {
   deleteCardAction,
   reviewCardAction,
 } from "@/server/actions";
+import { safe } from "@/lib/safe-action";
 
 export function ReviewDeck({
   initialDueCards,
@@ -46,7 +47,7 @@ export function ReviewDeck({
   async function handleRate(rating: SrsRating) {
     if (!currentCard || submitting) return;
     setSubmitting(true);
-    const res = await reviewCardAction({ cardId: currentCard.id, rating });
+    const res = await safe(reviewCardAction)({ cardId: currentCard.id, rating });
     setSubmitting(false);
     setRevealed(false);
 
@@ -97,7 +98,7 @@ export function ReviewDeck({
     e.preventDefault();
     setError(null);
     const cardType: CardType = frontText.trim().includes(" ") ? "expression" : "word";
-    const res = await createCardAction({
+    const res = await safe(createCardAction)({
       articleId: null,
       cardType,
       language,
@@ -118,7 +119,7 @@ export function ReviewDeck({
   }
 
   async function handleDelete(cardId: string) {
-    const res = await deleteCardAction(cardId);
+    const res = await safe(deleteCardAction)(cardId);
     if (res.ok) {
       setAllCards((prev) => prev.filter((c) => c.id !== cardId));
       setQueue((prev) => prev.filter((c) => c.id !== cardId));

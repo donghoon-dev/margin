@@ -17,6 +17,19 @@ export default function ChangelogPage() {
       <div className="space-y-4">
         <article className="rounded-2xl border border-border bg-surface p-6">
           <div className="flex items-baseline justify-between">
+            <h2 className="font-serif text-lg font-bold">v0.8.0 — 단어장 중복 정리와 예문 더하기</h2>
+            <span className="text-xs text-muted">2026-12-13</span>
+          </div>
+          <ul className="mt-3 list-disc space-y-1.5 pl-4 text-sm leading-relaxed text-muted">
+            <li>다른 글에서 이미 담은 단어·문법은 N1 분석에서 바로 ‘담김 ✓’으로 보여요 (得ない·えない처럼 표기만 다른 것도 같은 카드로 인식해요)</li>
+            <li>같은 표현을 새 글에서 만나면 ‘+ 예문’으로 이번 글의 예문을 기존 카드 뒷면에 더할 수 있어요</li>
+            <li>AI 단어장에서 이미 있는 단어를 고르면 새로 만들지 않고 ‘이미 단어장에 있어요’라고 알려 줘요</li>
+            <li>앱이 업데이트된 직후 버튼이 아무 반응 없던 문제를 고치고, 실패하면 새로고침 안내를 보여 줘요</li>
+          </ul>
+        </article>
+
+        <article className="rounded-2xl border border-border bg-surface p-6">
+          <div className="flex items-baseline justify-between">
             <h2 className="font-serif text-lg font-bold">v0.7.1 — 한 줄 핵심과 전체 요약을 함께 보기</h2>
             <span className="text-xs text-muted">2026-12-13</span>
           </div>

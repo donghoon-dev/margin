@@ -5,6 +5,7 @@ import type { Language, ReadingLog } from "@/domain/schemas";
 import { readingSpeedPerMinute } from "@/domain/stats";
 import { formatDurationKo, readingUnitLabelKo } from "@/domain/text";
 import { recordReadingTimeAction } from "@/server/actions";
+import { safe } from "@/lib/safe-action";
 
 /**
  * Optional, user-started reading stopwatch (ADR 0007). Never starts on its own.
@@ -149,7 +150,7 @@ export function ReadingTimer({
     writeTimer(key, { accumulatedMs: totalMs, startedAt: null });
     setSaving(true);
     setError(null);
-    const res = await recordReadingTimeAction({ articleId, seconds: Math.round(totalMs / 1000) });
+    const res = await safe(recordReadingTimeAction)({ articleId, seconds: Math.round(totalMs / 1000) });
     setSaving(false);
     if (!res.ok) {
       setError(res.error);
