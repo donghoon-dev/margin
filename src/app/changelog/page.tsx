@@ -17,6 +17,16 @@ export default function ChangelogPage() {
       <div className="space-y-4">
         <article className="rounded-2xl border border-border bg-surface p-6">
           <div className="flex items-baseline justify-between">
+            <h2 className="font-serif text-lg font-bold">v0.8.1 — 글자수 표시</h2>
+            <span className="text-xs text-muted">2026-12-13</span>
+          </div>
+          <ul className="mt-3 list-disc space-y-1.5 pl-4 text-sm leading-relaxed text-muted">
+            <li>읽기 화면 머리말과 서재 목록에 글 길이를 보여 줘요 (한국어·일본어는 공백을 뺀 글자수, 영어는 단어 수)</li>
+          </ul>
+        </article>
+
+        <article className="rounded-2xl border border-border bg-surface p-6">
+          <div className="flex items-baseline justify-between">
             <h2 className="font-serif text-lg font-bold">v0.8.0 — 단어장 중복 정리와 예문 더하기</h2>
             <span className="text-xs text-muted">2026-12-13</span>
           </div>

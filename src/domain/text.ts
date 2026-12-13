@@ -184,6 +184,11 @@ export function readingUnitLabelKo(language: Language): string {
   return language === "en" ? "단어" : "자";
 }
 
+/** Korean length label in the language's reading unit, e.g. `1,234자` or `820단어`. */
+export function formatReadingLengthKo(paragraphs: string[], language: Language): string {
+  return `${countReadingUnits(paragraphs, language).toLocaleString("ko-KR")}${readingUnitLabelKo(language)}`;
+}
+
 /**
  * Estimates reading duration in minutes (minimum 1 minute) for Korean, English, and Japanese passages.
  */

@@ -10,7 +10,7 @@ import {
   type Language,
 } from "@/domain/schemas";
 import type { ReadingSpeedSummary, TrackTrendSummary } from "@/domain/stats";
-import { estimateReadingMinutes, formatDurationKo, readingUnitLabelKo } from "@/domain/text";
+import { estimateReadingMinutes, formatDurationKo, formatReadingLengthKo, readingUnitLabelKo } from "@/domain/text";
 import { labelUnlabeledArticlesAction } from "@/server/actions";
 import { safe } from "@/lib/safe-action";
 import type { ArticleSummaryItem } from "@/server/data";
@@ -189,7 +189,7 @@ export function ArchiveView({
                       {art.label && (
                         <span className="font-semibold text-accent">{art.label.topic} · </span>
                       )}
-                      {LANGUAGE_LABELS_KO[art.language]} · {readingTimeLabel(art)}
+                      {LANGUAGE_LABELS_KO[art.language]} · {formatReadingLengthKo(art.paragraphs, art.language)} · {readingTimeLabel(art)}
                       {art.annotationCount > 0 ? ` · 메모 ${art.annotationCount}` : ""}
                     </p>
                   </div>

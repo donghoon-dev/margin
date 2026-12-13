@@ -12,6 +12,7 @@
 
 ## Completed Recently
 
+- **Shipped `v0.8.1` Article Length Display (`formatReadingLengthKo`)**: The reader header (`1,234자 · 약 3분 · 시간 재기`) and each `/archive` row show article length in the same unit as reading-speed logs (`ko`/`ja` non-whitespace characters, `en` words), so timed speeds can be sanity-checked against length.
 - **Shipped `v0.8.0` Cross-Article Vocabulary De-duplication & Visible Action Failures**:
   - **Stale-deploy action failures (`src/lib/safe-action.ts`)**: Pages opened before a deploy call server action ids the new build no longer has (Vercel log: `Failed to find Server Action … older or newer deployment`). The call throws instead of returning `ActionResult`, so buttons like `AI 단어장` silently did nothing. Every client action call is now wrapped in `safe(...)`, which returns a Korean "새로고침" error. The reader's inline error moved from the bottom of the article to a fixed toast.
   - **Duplicate rules (`findMatchingCard` in `src/domain/japanese-study.ts`)**: Same language, and either the normalized fronts are equal (NFKC, case, `〜`, spaces) or one card's front equals the other's `[읽기: …]` reading (`〜ざるを得ない` = `〜ざるをえない`). Reading-to-reading matches are excluded so kanji homophones (`機会`/`機械`) stay separate.

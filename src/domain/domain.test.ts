@@ -22,6 +22,7 @@ import {
 import {
   countReadingUnits,
   formatDurationKo,
+  formatReadingLengthKo,
   deriveTitleFromText,
   detectLanguage,
   estimateReadingMinutes,
@@ -354,6 +355,9 @@ describe("archive labels and dictionary links", () => {
   it("formats durations in Korean", () => {
     expect(formatDurationKo(39)).toBe("39초");
     expect(formatDurationKo(279)).toBe("4분 39초");
+    expect(formatReadingLengthKo(["日本語の 文章。"], "ja")).toBe("7자");
+    expect(formatReadingLengthKo(["one two  three"], "en")).toBe("3단어");
+    expect(formatReadingLengthKo(["가".repeat(1234)], "ko")).toBe("1,234자");
     expect(formatDurationKo(300)).toBe("5분");
   });
 

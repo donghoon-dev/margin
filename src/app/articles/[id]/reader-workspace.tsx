@@ -25,7 +25,7 @@ import {
   type SrsCard,
 } from "@/domain/schemas";
 import { cardHasExample, findMatchingCard, naverJaDictSearchUrl } from "@/domain/japanese-study";
-import { estimateReadingMinutes, extractContextSentence } from "@/domain/text";
+import { estimateReadingMinutes, extractContextSentence, formatReadingLengthKo } from "@/domain/text";
 import {
   addAnnotationAction,
   analyzeJapaneseArticleAction,
@@ -174,6 +174,7 @@ export function ReaderWorkspace({
   const hasSavedDraft = outputContent.trim().length > 0;
 
   const readingMinutes = estimateReadingMinutes(article.paragraphs, article.language);
+  const readingLength = formatReadingLengthKo(article.paragraphs, article.language);
   const latestOutput = outputs[0] ?? null;
 
   useEffect(() => {
@@ -673,6 +674,8 @@ export function ReaderWorkspace({
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
           <div className="flex flex-wrap items-center gap-2">
             <span>{LANGUAGE_LABELS_KO[article.language]}</span>
+            <span>·</span>
+            <span>{readingLength}</span>
             <span>·</span>
             <span>약 {readingMinutes}분</span>
             <span>·</span>
