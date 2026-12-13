@@ -22,6 +22,7 @@ import {
   type Language,
   type OutputType,
   type OutputWithFeedback,
+  type ReadingLog,
   type ReferencePoints,
   type SourceType,
   type SrsCard,
@@ -29,6 +30,7 @@ import {
 import { scheduleCardReview, type SrsRating } from "@/domain/srs";
 import { toSeoulDateString } from "@/domain/stats";
 import {
+  countReadingUnits,
   deriveTitleFromText,
   detectLanguage,
   isLikelyUrl,
@@ -705,6 +707,64 @@ export async function submitOutputAndGradeAction(input: {
     console.error("[submitOutputAndGradeAction]", err);
     return { ok: false, error: toKoreanAIErrorMessage(err) };
   }
+}
+
+const MAX_READING_LOGS_PER_ARTICLE = 50;
+
+/**
+ * Records one self-timed reading of an article (ADR 0007). Units are counted server-side from the
+ * current paragraphs and frozen into the log so later typo edits never rewrite past speeds.
+ */
+export async function recordReadingTimeAction(input: {
+  articleId: string;
+  seconds: number;
+}): Promise<ActionResult<ReadingLog[]>> {
+  await requireUser();
+  const seconds = Math.round(Number(input.seconds));
+  if (!Number.isFinite(seconds) || seconds < 5) {
+    return { ok: false, error: "5초 이상 읽은 기록만 남길 수 있어요." };
+  }
+  if (seconds > 6 * 60 * 60) {
+    return { ok: false, error: "6시간을 넘는 기록은 남길 수 없어요. 타이머를 다시 시작해 주세요." };
+  }
+
+  const supabase = await createClient();
+  const { data: row, error: fetchErr } = await supabase
+    .from("articles")
+    .select("*")
+    .eq("id", input.articleId)
+    .single();
+
+  if (fetchErr || !row) {
+    return { ok: false, error: "원문 글을 찾지 못했어요." };
+  }
+
+  const article = mapArticleRow(row);
+  const units = countReadingUnits(article.paragraphs, article.language);
+  if (units <= 0) {
+    return { ok: false, error: "본문이 비어 있어 기록할 수 없어요." };
+  }
+
+  const nextLogs: ReadingLog[] = [
+    ...(article.readingLogs ?? []),
+    { seconds, units, recordedAt: new Date().toISOString() },
+  ].slice(-MAX_READING_LOGS_PER_ARTICLE);
+
+  const { error: updateErr } = await supabase
+    .from("articles")
+    .update({
+      reference_points: { ...toRawObject(row.reference_points), readingLogs: nextLogs },
+      updated_at: new Date().toISOString(),
+    })
+    .eq("id", article.id);
+
+  if (updateErr) {
+    return { ok: false, error: "읽은 시간을 저장하지 못했어요." };
+  }
+
+  revalidatePath(`/articles/${article.id}`);
+  revalidatePath("/archive");
+  return { ok: true, data: nextLogs };
 }
 
 export async function analyzeJapaneseArticleAction(input: {

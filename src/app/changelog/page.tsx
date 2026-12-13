@@ -17,6 +17,18 @@ export default function ChangelogPage() {
       <div className="space-y-4">
         <article className="rounded-2xl border border-border bg-surface p-6">
           <div className="flex items-baseline justify-between">
+            <h2 className="font-serif text-lg font-bold">v0.6.0 — 원할 때만 재는 읽기 시간과 속도 추세</h2>
+            <span className="text-xs text-muted">2026-12-13</span>
+          </div>
+          <ul className="mt-3 list-disc space-y-1.5 pl-4 text-sm leading-relaxed text-muted">
+            <li>읽기 화면 상단에 ‘시간 재기’ 추가: 직접 눌렀을 때만 시작하고, 멈춤·계속·다 읽음·버리기를 지원해요</li>
+            <li>다 읽으면 걸린 시간과 분당 읽은 글자 수(영어는 단어 수)를 글마다 저장해요</li>
+            <li>서재에 언어별 ‘읽기 속도’ 추가: 평균 속도, 처음과 최근 비교, 최근 기록 그래프를 보여 줘요</li>
+          </ul>
+        </article>
+
+        <article className="rounded-2xl border border-border bg-surface p-6">
+          <div className="flex items-baseline justify-between">
             <h2 className="font-serif text-lg font-bold">v0.5.0 — 일본어 지문 JLPT N1 문법 · 표현 · 어휘 분석 및 단어장 연동</h2>
             <span className="text-xs text-muted">2026-12-09</span>
           </div>

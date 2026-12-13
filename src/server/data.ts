@@ -7,9 +7,12 @@ import type {
 } from "@/domain/schemas";
 import {
   computeStudyStreak,
+  summarizeReadingSpeed,
   summarizeTrackTrend,
   toSeoulDateString,
   type GradedSample,
+  type ReadingSpeedSample,
+  type ReadingSpeedSummary,
   type StreakSummary,
   type TrackTrendSummary,
 } from "@/domain/stats";
@@ -181,6 +184,7 @@ export async function listArchiveData(): Promise<{
   annotations: (Annotation & { articleTitle: string })[];
   thesisTrend: TrackTrendSummary;
   summaryTrend: TrackTrendSummary;
+  readingSpeed: ReadingSpeedSummary[];
 }> {
   await requireUser();
   const supabase = await createClient();
@@ -235,6 +239,18 @@ export async function listArchiveData(): Promise<{
     };
   });
 
+  const speedSamples: ReadingSpeedSample[] = articles.flatMap((a) =>
+    (a.readingLogs ?? []).map((log) => ({
+      language: a.language,
+      seconds: log.seconds,
+      units: log.units,
+      recordedAt: log.recordedAt,
+    })),
+  );
+  const readingSpeed = (["ko", "en", "ja"] as const)
+    .map((lang) => summarizeReadingSpeed(speedSamples, lang))
+    .filter((s) => s.count > 0);
+
   const annotations = (annotationsRes.data ?? []).map((row) => {
     const base = mapAnnotationRow(row);
     const artObj =
@@ -252,5 +268,6 @@ export async function listArchiveData(): Promise<{
     annotations,
     thesisTrend: summarizeTrackTrend(gradedSamples, "thesis"),
     summaryTrend: summarizeTrackTrend(gradedSamples, "summary"),
+    readingSpeed,
   };
 }

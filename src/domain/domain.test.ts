@@ -5,8 +5,15 @@ import { formatJapaneseStudyCard } from "./japanese-study";
 import { computeAxisScores } from "./schemas";
 import { mapArticleRow } from "@/server/rows";
 import { previewIntervalsKo, scheduleCardReview } from "./srs";
-import { computeStudyStreak, summarizeTrackTrend } from "./stats";
 import {
+  computeStudyStreak,
+  readingSpeedPerMinute,
+  summarizeReadingSpeed,
+  summarizeTrackTrend,
+  type ReadingSpeedSample,
+} from "./stats";
+import {
+  countReadingUnits,
   deriveTitleFromText,
   detectLanguage,
   estimateReadingMinutes,
@@ -253,5 +260,71 @@ describe("rubric & streak stats", () => {
     const summaryTrend = summarizeTrackTrend(samples, "summary");
     expect(summaryTrend.count).toBe(1);
     expect(summaryTrend.avgComprehension).toBe(60);
+  });
+});
+
+describe("self-timed reading speed", () => {
+  it("counts words for English and non-whitespace characters for Korean/Japanese", () => {
+    expect(countReadingUnits(["Reading builds   vocabulary.", "Writing sharpens."], "en")).toBe(5);
+    expect(countReadingUnits(["읽고 적고", "내 것으로."], "ko")).toBe(9);
+    expect(countReadingUnits(["吾輩は猫である。"], "ja")).toBe(8);
+    expect(countReadingUnits([""], "ko")).toBe(0);
+  });
+
+  it("computes time-weighted speed with a non-overlapping early-vs-recent comparison", () => {
+    expect(readingSpeedPerMinute(120, 1000)).toBe(500);
+    expect(readingSpeedPerMinute(0, 1000)).toBe(0);
+
+    const en = (seconds: number, units: number, day: number): ReadingSpeedSample => ({
+      language: "en",
+      seconds,
+      units,
+      recordedAt: `2026-12-${String(day).padStart(2, "0")}T00:00:00.000Z`,
+    });
+    const samples: ReadingSpeedSample[] = [
+      en(300, 600, 3), // 120 wpm
+      en(60, 100, 1), // 100 wpm (oldest, inserted out of order)
+      en(60, 200, 5), // 200 wpm
+      en(60, 300, 7), // 300 wpm (latest)
+      { language: "ko", seconds: 60, units: 500, recordedAt: "2026-12-02T00:00:00.000Z" },
+    ];
+
+    const summary = summarizeReadingSpeed(samples, "en");
+    expect(summary.count).toBe(4);
+    expect(summary.series).toEqual([100, 120, 200, 300]);
+    expect(summary.totalMinutes).toBe(8);
+    expect(summary.avgPerMinute).toBe(150); // 1200 words / 8 min
+    expect(summary.earlyPerMinute).toBe(117); // (100 + 600) / 6 min
+    expect(summary.recentPerMinute).toBe(250); // (200 + 300) / 2 min
+    expect(summary.changePercent).toBe(114);
+
+    const single = summarizeReadingSpeed(samples, "ko");
+    expect(single.count).toBe(1);
+    expect(single.changePercent).toBeNull();
+    expect(summarizeReadingSpeed(samples, "ja").avgPerMinute).toBeNull();
+  });
+
+  it("parses valid reading logs from reference_points and drops malformed ones", () => {
+    const article = mapArticleRow({
+      id: "a1",
+      user_id: "u1",
+      title: "t",
+      source_type: "paste",
+      language: "ko",
+      paragraphs: ["본문"],
+      reference_points: {
+        readingLogs: [
+          { seconds: 300, units: 1500, recordedAt: "2026-12-13T00:00:00.000Z" },
+          { seconds: -1, units: 10, recordedAt: "x" },
+          "garbage",
+        ],
+      },
+      created_at: "2026-12-13T00:00:00.000Z",
+      updated_at: "2026-12-13T00:00:00.000Z",
+    });
+    expect(article.readingLogs).toEqual([
+      { seconds: 300, units: 1500, recordedAt: "2026-12-13T00:00:00.000Z" },
+    ]);
+    expect(article.referencePoints).toBeNull();
   });
 });

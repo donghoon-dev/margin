@@ -24,6 +24,7 @@ async function ArchiveLoader() {
       annotations={data.annotations}
       thesisTrend={data.thesisTrend}
       summaryTrend={data.summaryTrend}
+      readingSpeed={data.readingSpeed}
       userEmail={user.email}
     />
   );

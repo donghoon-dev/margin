@@ -36,6 +36,7 @@ import {
   submitOutputAndGradeAction,
   updateParagraphAction,
 } from "@/server/actions";
+import { ReadingTimer } from "./reading-timer";
 
 const HIGHLIGHT_CLASSES: Record<AnnotationKind, string> = {
   thought:
@@ -619,6 +620,13 @@ export function ReaderWorkspace({
             <span>{LANGUAGE_LABELS_KO[article.language]}</span>
             <span>·</span>
             <span>약 {readingMinutes}분</span>
+            <span>·</span>
+            <ReadingTimer
+              articleId={article.id}
+              language={article.language}
+              readingLogs={article.readingLogs ?? []}
+              onRecorded={(logs) => setArticle((prev) => ({ ...prev, readingLogs: logs }))}
+            />
             {article.sourceLabel && (
               <>
                 <span>·</span>

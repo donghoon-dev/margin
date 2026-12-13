@@ -49,3 +49,10 @@
   - Added `JapaneseStudySchema` and `formatJapaneseStudyCard` (`src/domain/japanese-study.ts`), pre-populating curated Japanese readings (`ja-margin-reading`, `ja-soseki-individual`) and persisting AI-generated `jaStudy` inside `margin.articles.reference_points` (`jsonb`) with zero database migration.
   - Implemented `analyzeJapaneseStudy` in `GeminiProvider` and `MockProvider`, plus `analyzeJapaneseArticleAction` and deduplicated bulk/single `saveJapaneseStudyCardsAction`.
   - Added a calm hairline N1 study section (`전체 · 문법 · 표현 · 어휘` tabs, `+ 단어장` with Undo toast, and `미저장 N개 모두 담기`) inside `ReaderWorkspace` strictly when `article.language === "ja"`.
+
+## 2026-12-13
+
+- Discussed whether tracking reading time fits Margin's comprehension-first philosophy: an always-visible clock encourages rushing, so the chosen form is an opt-in stopwatch the reader starts themselves, with results shown only on the reader header after saving and on `/archive`.
+- Found that `margin.sessions.duration_sec` from the concept doc was never created in the live schema; stored logs in `articles.reference_points.readingLogs` instead to ship without a production migration ([ADR 0007](./adr/0007-optional-self-timed-reading-logs.md)).
+- Shipped **`v0.6.0`**: `ReadingTimer`, `recordReadingTimeAction`, `countReadingUnits`, `summarizeReadingSpeed`, and the `/archive` `읽기 속도` section, with 3 new unit tests (23/23 passing).
+

@@ -1,17 +1,21 @@
 # Project Status (`docs/status.md`)
 
-> Last updated: 2026-12-09
+> Last updated: 2026-12-13
 
 ## Current Summary
 
-- **Phase / Milestone**: **Phase 1.7 JLPT N1 Study Analyzer & SRS Export (`v0.5.0`)** — Added 1-tap JLPT N1 grammar, collocation/expression, and kanji vocabulary analysis (`analyzeJapaneseArticleAction`) exclusively on Japanese (`ja`) articles, persisted cloud-side in `articles.reference_points.jaStudy` with zero DB schema migration, pre-populated on curated Japanese passages, and wired to 1-tap single or bulk SRS card creation (`saveJapaneseStudyCardsAction`) complete with hiragana readings and bilingual example sentences.
+- **Phase / Milestone**: **Phase 1.8 Optional Self-Timed Reading & Speed Trend (`v0.6.0`)** — Added a user-started reading stopwatch in the reader header (`ReadingTimer`), persisted per article in `articles.reference_points.readingLogs` with zero DB migration ([ADR 0007](./adr/0007-optional-self-timed-reading-logs.md)), and a per-language `읽기 속도` trend section on `/archive`.
 - **Service Name**: **`Margin`** (`margin`) — *"읽고, 적고, 내 것으로."*
 - **Production URL**: `https://margin-mu-pink.vercel.app`
 - **Repository**: `https://github.com/donghoon-dev/margin`
-- **Working Tree / Verification**: `typecheck`, `lint`, `test` (20/20), and `build` passing.
+- **Working Tree / Verification**: `typecheck`, `lint`, `test` (23/23), and `build` passing.
 
 ## Completed Recently
 
+- **Shipped `v0.6.0` Optional Self-Timed Reading & Speed Trend ([ADR 0007](./adr/0007-optional-self-timed-reading-logs.md))**:
+  - **Reader Stopwatch (`src/app/articles/[id]/reading-timer.tsx`)**: Quiet `시간 재기` link next to `약 N분`; never auto-starts. A fixed pill shows the clock with `멈춤/계속`, `다 읽음`, and two-tap `✕` discard; state survives tab reloads via `localStorage`. After saving, the header shows the last time and units-per-minute.
+  - **Storage (`recordReadingTimeAction`, `src/server/rows.ts`)**: Appends `{ seconds, units, recordedAt }` (5 s–6 h, max 50 per article) to `reference_points.readingLogs`; units counted server-side (`countReadingUnits`: `en` words, `ko`/`ja` non-whitespace characters) and frozen per log.
+  - **Archive Speed Trend (`summarizeReadingSpeed`, `src/app/archive/archive-view.tsx`)**: Per-language time-weighted average, session count, total minutes, earliest-vs-latest window change (%), and a 16-session sparkline.
 - **Shipped `v0.5.0` JLPT N1 Grammar, Expression & Vocabulary Analyzer**:
   - **Japanese N1 Study Engine (`src/domain/japanese-study.ts`, `src/ai/`, `src/server/actions.ts`)**: Added `analyzeJapaneseStudy` across `MarginAIProvider` (`GeminiProvider` + `MockProvider`) extracting 6–8 JLPT N1/advanced grammar patterns (`문법`), collocations/idioms (`표현`), and kanji vocabulary (`어휘`) with hiragana readings, Korean nuance notes, and bilingual example sentences; persisted inside `margin.articles.reference_points.jaStudy` (`jsonb`) without disturbing `ReferencePoints` pre-warming, and pre-populated across curated Japanese passages (`0ms`).
   - **Hairline N1 Study Panel & 1-Tap/Bulk SRS Deck Export (`src/app/articles/[id]/reader-workspace.tsx`)**: Added a quiet `N1 문법·표현 분석 ↓` header shortcut and collapsible hairline study panel (`전체 · 문법 · 표현 · 어휘` filters) with deduplicated per-item `+ 단어장` (with Undo toast) and `미저장 N개 모두 담기` (`saveJapaneseStudyCardsAction`) storing the Japanese example sentence directly on the flashcard front (`context_sentence`) and `[읽기: 히라가나]` + Korean nuance + translation on the back.

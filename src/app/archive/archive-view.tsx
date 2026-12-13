@@ -8,8 +8,8 @@ import {
   type Annotation,
   type Language,
 } from "@/domain/schemas";
-import type { TrackTrendSummary } from "@/domain/stats";
-import { estimateReadingMinutes } from "@/domain/text";
+import type { ReadingSpeedSummary, TrackTrendSummary } from "@/domain/stats";
+import { estimateReadingMinutes, readingUnitLabelKo } from "@/domain/text";
 import type { ArticleSummaryItem } from "@/server/data";
 
 export function ArchiveView({
@@ -17,12 +17,14 @@ export function ArchiveView({
   annotations,
   thesisTrend,
   summaryTrend,
+  readingSpeed,
   userEmail,
 }: {
   articles: ArticleSummaryItem[];
   annotations: (Annotation & { articleTitle: string })[];
   thesisTrend: TrackTrendSummary;
   summaryTrend: TrackTrendSummary;
+  readingSpeed: ReadingSpeedSummary[];
   userEmail: string | null;
 }) {
   const [query, setQuery] = useState("");
@@ -82,6 +84,8 @@ export function ArchiveView({
           </div>
         )}
       </header>
+
+      {readingSpeed.length > 0 && <ReadingSpeedSection summaries={readingSpeed} />}
 
       {/* Borderless Hairline Search & Minimal Text Tabs */}
       <section className="space-y-3">
@@ -225,5 +229,61 @@ export function ArchiveView({
         </form>
       </footer>
     </div>
+  );
+}
+
+const SPARK_MAX_POINTS = 16;
+
+function ReadingSpeedSection({ summaries }: { summaries: ReadingSpeedSummary[] }) {
+  return (
+    <section className="space-y-2.5">
+      <h2 className="text-xs font-semibold text-muted">읽기 속도</h2>
+      <ul className="divide-y divide-border/70 border-y border-border/70">
+        {summaries.map((s) => {
+          const unit = readingUnitLabelKo(s.language);
+          const points = s.series.slice(-SPARK_MAX_POINTS);
+          const peak = Math.max(...points, 1);
+          return (
+            <li key={s.language} className="flex items-center justify-between gap-4 py-3">
+              <div className="min-w-0 space-y-0.5">
+                <p className="text-sm text-foreground">
+                  <span className="font-semibold">{LANGUAGE_LABELS_KO[s.language]}</span>{" "}
+                  <span className="tabular-nums">
+                    분당 {s.avgPerMinute?.toLocaleString("ko-KR")}
+                    {unit}
+                  </span>
+                </p>
+                <p className="text-[11px] text-muted tabular-nums">
+                  {s.count}회 · 총 {s.totalMinutes}분
+                  {s.changePercent !== null && s.earlyPerMinute !== null && s.recentPerMinute !== null && (
+                    <>
+                      {" "}
+                      · 처음 {s.earlyPerMinute.toLocaleString("ko-KR")} → 최근{" "}
+                      {s.recentPerMinute.toLocaleString("ko-KR")}{" "}
+                      <span className={s.changePercent >= 0 ? "text-good" : "text-bad"}>
+                        ({s.changePercent >= 0 ? "+" : ""}
+                        {s.changePercent}%)
+                      </span>
+                    </>
+                  )}
+                </p>
+              </div>
+
+              {points.length > 1 && (
+                <div className="flex h-7 shrink-0 items-end gap-0.5" aria-hidden>
+                  {points.map((v, i) => (
+                    <span
+                      key={i}
+                      className={`w-1 rounded-t-xs ${i === points.length - 1 ? "bg-accent" : "bg-muted/40"}`}
+                      style={{ height: `${Math.max(12, Math.round((v / peak) * 100))}%` }}
+                    />
+                  ))}
+                </div>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </section>
   );
 }

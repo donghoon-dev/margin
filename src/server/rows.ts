@@ -4,6 +4,7 @@ import {
   JapaneseStudySchema,
   LanguageSchema,
   OutputTypeSchema,
+  ReadingLogSchema,
   ReferencePointsSchema,
   RewriteSuggestionSchema,
   RubricBreakdownSchema,
@@ -26,6 +27,12 @@ export function mapArticleRow(row: Record<string, any>): Article {
   const refParsed = rawRef ? ReferencePointsSchema.safeParse(rawRef) : null;
   const jaStudyParsed =
     rawRef && rawRef.jaStudy ? JapaneseStudySchema.safeParse(rawRef.jaStudy) : null;
+  const readingLogs = Array.isArray(rawRef?.readingLogs)
+    ? rawRef.readingLogs
+        .map((l) => ReadingLogSchema.safeParse(l))
+        .filter((l) => l.success)
+        .map((l) => l.data)
+    : [];
 
   return {
     id: String(row.id),
@@ -39,6 +46,7 @@ export function mapArticleRow(row: Record<string, any>): Article {
     tags: Array.isArray(row.tags) ? row.tags.filter((t): t is string => typeof t === "string") : [],
     referencePoints: refParsed?.success ? refParsed.data : null,
     japaneseStudy: jaStudyParsed?.success ? jaStudyParsed.data : null,
+    readingLogs,
     archivedAt: typeof row.archived_at === "string" ? row.archived_at : null,
     createdAt: String(row.created_at),
     updatedAt: String(row.updated_at),

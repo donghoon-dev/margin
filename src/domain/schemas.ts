@@ -84,6 +84,15 @@ export const JapaneseStudySchema = z.object({
 });
 export type JapaneseStudy = z.infer<typeof JapaneseStudySchema>;
 
+/** One self-timed reading of an article, stored in `articles.reference_points.readingLogs` (ADR 0007). */
+export const ReadingLogSchema = z.object({
+  seconds: z.number().int().min(1).max(6 * 60 * 60),
+  /** Words for `en`, non-whitespace characters for `ko`/`ja`, frozen at record time. */
+  units: z.number().int().min(1),
+  recordedAt: z.string().min(1),
+});
+export type ReadingLog = z.infer<typeof ReadingLogSchema>;
+
 export const RubricScoreSchema = z.number().int().min(1).max(5);
 
 export const RubricBreakdownSchema = z.object({
@@ -137,6 +146,7 @@ export interface Article {
   tags: string[];
   referencePoints: ReferencePoints | null;
   japaneseStudy?: JapaneseStudy | null;
+  readingLogs?: ReadingLog[];
   archivedAt: string | null;
   createdAt: string;
   updatedAt: string;

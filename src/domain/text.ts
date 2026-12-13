@@ -170,18 +170,26 @@ export function extractSharedUrlOrText(params: {
 }
 
 /**
+ * Counts reading units used for speed tracking: words for English, non-whitespace characters for Korean/Japanese.
+ */
+export function countReadingUnits(paragraphs: string[], language: Language): number {
+  const full = paragraphs.join(" ").trim();
+  if (!full) return 0;
+  if (language === "en") return full.split(/\s+/).filter(Boolean).length;
+  return full.replace(/\s+/g, "").length;
+}
+
+/** Korean label for the per-minute reading unit of a language. */
+export function readingUnitLabelKo(language: Language): string {
+  return language === "en" ? "단어" : "자";
+}
+
+/**
  * Estimates reading duration in minutes (minimum 1 minute) for Korean, English, and Japanese passages.
  */
 export function estimateReadingMinutes(paragraphs: string[], language: Language): number {
-  const full = paragraphs.join(" ").trim();
-  if (!full) return 1;
-
-  if (language === "en") {
-    const words = full.split(/\s+/).filter(Boolean).length;
-    return Math.max(1, Math.round(words / 200));
-  }
-
-  const charCount = full.replace(/\s+/g, "").length;
-  const charsPerMinute = language === "ja" ? 450 : 500;
-  return Math.max(1, Math.round(charCount / charsPerMinute));
+  const units = countReadingUnits(paragraphs, language);
+  if (units === 0) return 1;
+  const unitsPerMinute = language === "en" ? 200 : language === "ja" ? 450 : 500;
+  return Math.max(1, Math.round(units / unitsPerMinute));
 }

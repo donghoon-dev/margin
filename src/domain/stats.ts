@@ -1,4 +1,4 @@
-import type { OutputType } from "./schemas";
+import type { Language, OutputType } from "./schemas";
 
 export interface StreakSummary {
   currentStreak: number;
@@ -120,5 +120,74 @@ export function summarizeTrackTrend(
     avgComprehension,
     avgExpression,
     recentDeltaComprehension,
+  };
+}
+
+export interface ReadingSpeedSample {
+  language: Language;
+  seconds: number;
+  units: number;
+  recordedAt: string;
+}
+
+export interface ReadingSpeedSummary {
+  language: Language;
+  count: number;
+  totalMinutes: number;
+  /** Total units / total minutes across all samples (time-weighted). */
+  avgPerMinute: number | null;
+  /** Time-weighted speed of the earliest `window` samples. */
+  earlyPerMinute: number | null;
+  /** Time-weighted speed of the latest `window` samples. */
+  recentPerMinute: number | null;
+  /** Percent change from early to recent window, null until there are at least 2 samples. */
+  changePercent: number | null;
+  /** Chronological per-session speeds (oldest first) for sparklines or later analysis. */
+  series: number[];
+}
+
+/** Units read per minute for one timed session. */
+export function readingSpeedPerMinute(seconds: number, units: number): number {
+  if (seconds <= 0) return 0;
+  return Math.round(units / (seconds / 60));
+}
+
+function weightedSpeed(samples: readonly ReadingSpeedSample[]): number | null {
+  const seconds = samples.reduce((a, s) => a + s.seconds, 0);
+  if (seconds <= 0) return null;
+  const units = samples.reduce((a, s) => a + s.units, 0);
+  return readingSpeedPerMinute(seconds, units);
+}
+
+/**
+ * Summarizes self-timed reading speed for one language: overall average plus an
+ * early-vs-recent comparison (up to 3 sessions per window, never overlapping).
+ */
+export function summarizeReadingSpeed(
+  samples: readonly ReadingSpeedSample[],
+  language: Language,
+): ReadingSpeedSummary {
+  const sorted = samples
+    .filter((s) => s.language === language && s.seconds > 0 && s.units > 0)
+    .sort((a, b) => a.recordedAt.localeCompare(b.recordedAt));
+
+  const totalSeconds = sorted.reduce((a, s) => a + s.seconds, 0);
+  const window = Math.min(3, Math.floor(sorted.length / 2));
+  const earlyPerMinute = window > 0 ? weightedSpeed(sorted.slice(0, window)) : null;
+  const recentPerMinute = window > 0 ? weightedSpeed(sorted.slice(-window)) : null;
+  const changePercent =
+    earlyPerMinute && recentPerMinute !== null
+      ? Math.round(((recentPerMinute - earlyPerMinute) / earlyPerMinute) * 100)
+      : null;
+
+  return {
+    language,
+    count: sorted.length,
+    totalMinutes: Math.round(totalSeconds / 60),
+    avgPerMinute: weightedSpeed(sorted),
+    earlyPerMinute,
+    recentPerMinute,
+    changePercent,
+    series: sorted.map((s) => readingSpeedPerMinute(s.seconds, s.units)),
   };
 }
