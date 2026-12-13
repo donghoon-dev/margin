@@ -12,6 +12,7 @@
 
 ## Completed Recently
 
+- **Shipped `v0.7.1` Thesis and Summary Shown Side by Side (`src/app/articles/[id]/output-feedback.tsx`)**: The reader used to render only `outputs[0]`, so submitting a summary after a thesis pushed the thesis into the collapsed "이전 제출" list (data was never lost). The reader now renders one `OutputFeedbackBlock` per track (thesis first), each with its own scores, `다듬어 다시 쓰기`, details toggle, and same-track history. A missing track is offered as `전체 요약 쓰기` / `한 줄 핵심 쓰기`.
 - **Shipped `v0.7.0` Archive Labels, Japanese Line Breaking & Dictionary Links ([ADR 0008](./adr/0008-ai-archive-labels-and-dictionary-links.md))**:
   - **Japanese line breaking (`src/app/globals.css`)**: The global `word-break: keep-all` (meant for Korean) made Japanese sentences unbreakable runs that wrapped only after `、。・` or at arbitrary overflow points (orphan `、`). Elements tagged `lang="ja"` (reader title/body, N1 items, archive titles) now use `word-break: normal; line-break: strict`.
   - **Archive labels (`labelArticles`, `labelUnlabeledArticlesAction`, `reference_points.label`)**: Fixed Korean topic list + 12–28 character Korean headline; new articles are labeled in `after()`, existing ones are backfilled 12 at a time on `/archive` visits.

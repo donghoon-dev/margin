@@ -17,6 +17,17 @@ export default function ChangelogPage() {
       <div className="space-y-4">
         <article className="rounded-2xl border border-border bg-surface p-6">
           <div className="flex items-baseline justify-between">
+            <h2 className="font-serif text-lg font-bold">v0.7.1 — 한 줄 핵심과 전체 요약을 함께 보기</h2>
+            <span className="text-xs text-muted">2026-12-13</span>
+          </div>
+          <ul className="mt-3 list-disc space-y-1.5 pl-4 text-sm leading-relaxed text-muted">
+            <li>전체 요약을 써도 한 줄 핵심이 사라지지 않고, 두 결과가 각각의 점수·첨삭과 함께 나란히 보여요</li>
+            <li>트랙마다 따로 ‘다듬어 다시 쓰기’를 할 수 있고, 같은 트랙의 이전 제출만 모아 보여 줘요</li>
+          </ul>
+        </article>
+
+        <article className="rounded-2xl border border-border bg-surface p-6">
+          <div className="flex items-baseline justify-between">
             <h2 className="font-serif text-lg font-bold">v0.7.0 — 한눈에 보이는 서재와 일본어 줄바꿈 개선</h2>
             <span className="text-xs text-muted">2026-12-13</span>
           </div>

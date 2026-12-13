@@ -37,6 +37,7 @@ import {
   submitOutputAndGradeAction,
   updateParagraphAction,
 } from "@/server/actions";
+import { OutputFeedbackBlock } from "./output-feedback";
 import { ReadingTimer } from "./reading-timer";
 
 const HIGHLIGHT_CLASSES: Record<AnnotationKind, string> = {
@@ -123,7 +124,6 @@ export function ReaderWorkspace({
 
   // Collapsible drawers (explicit state so labels toggle accurately)
   const [showCards, setShowCards] = useState(false);
-  const [showRubricDetails, setShowRubricDetails] = useState(false);
 
   // JLPT N1 study note state (Japanese articles only)
   const [japaneseStudy, setJapaneseStudy] = useState<JapaneseStudy | null>(
@@ -464,7 +464,6 @@ export function ReaderWorkspace({
     setOutputs((prev) => [res.data.output, ...prev]);
     setArticle((prev) => ({ ...prev, referencePoints: res.data.referencePoints }));
     clearSavedDraft(submittedType);
-    setShowRubricDetails(false);
     router.refresh();
   }
 
@@ -485,11 +484,30 @@ export function ReaderWorkspace({
     }
   }
 
-  const fb = latestOutput?.feedback ?? null;
-  const topRewrite = fb?.rewrites[0] ?? null;
-  const showRewriteLine =
-    Boolean(topRewrite) &&
-    topRewrite!.improved.trim() !== (latestOutput?.content ?? "").trim();
+  // One block per track so a summary never hides the thesis (outputs are newest-first).
+  const outputTracks = (["thesis", "summary"] as const)
+    .map((type) => {
+      const ofType = outputs.filter((o) => o.outputType === type);
+      return ofType.length > 0 ? { type, latest: ofType[0], history: ofType.slice(1) } : null;
+    })
+    .filter((t): t is NonNullable<typeof t> => t !== null)
+    // While a track is being (re)graded or failed, its in-flight block replaces the old one.
+    .filter(
+      (t) => t.type !== pendingSubmission?.outputType && t.type !== failedSubmission?.outputType,
+    );
+  const hasThesis = outputs.some((o) => o.outputType === "thesis");
+  const hasSummary = outputs.some((o) => o.outputType === "summary");
+
+  function openRewrite(output: OutputWithFeedback) {
+    setOutputType(output.outputType);
+    updateDraftContent(output.content, getDraftStorageKey(article.id, output.outputType));
+    setSheetOpen(true);
+  }
+
+  function openNewTrack(type: OutputType) {
+    setOutputType(type);
+    setSheetOpen(true);
+  }
 
   const savedCardFronts = new Set(cards.map((c) => c.frontText.trim()));
   const unsavedJaItems = (japaneseStudy?.items ?? []).filter(
@@ -1116,164 +1134,32 @@ export function ReaderWorkspace({
                 </button>
               </div>
             </div>
-          ) : latestOutput ? (
-            <>
-              {/* Single Score & Action Header */}
-              <div className="flex flex-wrap items-baseline justify-between gap-3">
-                <div className="flex items-baseline gap-4">
-                  {fb && (
-                    <>
-                      <div className="flex items-baseline gap-1.5">
-                        <span className="text-xs text-muted">이해</span>
-                        <span className="font-serif text-2xl font-bold text-foreground">
-                          {fb.comprehensionScore}
-                        </span>
-                      </div>
-                      <div className="flex items-baseline gap-1.5">
-                        <span className="text-xs text-muted">표현</span>
-                        <span className="font-serif text-2xl font-bold text-foreground">
-                          {fb.expressionScore}
-                        </span>
-                      </div>
-                    </>
-                  )}
-                  <span className="text-xs text-muted">
-                    {OUTPUT_TYPE_LABELS_KO[latestOutput.outputType]}
-                  </span>
-                </div>
-
-                <div className="flex items-center gap-3 text-xs">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const retryKey = getDraftStorageKey(
-                        article.id,
-                        latestOutput.outputType,
-                      );
-                      setOutputType(latestOutput.outputType);
-                      updateDraftContent(latestOutput.content, retryKey);
-                      setSheetOpen(true);
-                    }}
-                    className="font-semibold text-accent hover:underline underline-offset-4"
-                  >
-                    다듬어 다시 쓰기
-                  </button>
-                  {latestOutput.outputType === "thesis" && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setOutputType("summary");
-                        setSheetOpen(true);
-                      }}
-                      className="text-muted hover:text-foreground"
-                    >
-                      전체 요약 쓰기
-                    </button>
-                  )}
-                </div>
-              </div>
-
-              {/* Unified User Sentence + Single Natural Polish (Zero duplicate strikethrough) */}
-              <div className="space-y-2 border-l-2 border-foreground/25 pl-4">
-                <p className="text-sm leading-relaxed text-foreground">
-                  {latestOutput.content}
-                </p>
-                {showRewriteLine && topRewrite && (
-                  <div className="space-y-0.5 pt-1 text-xs">
-                    <p className="font-medium text-good">→ {topRewrite.improved}</p>
-                    <p className="text-muted">{topRewrite.reasonKo}</p>
-                  </div>
-                )}
-              </div>
-
-              {/* Clean Prose Coaching */}
-              {fb && (
-                <>
-                  <p className="text-sm leading-relaxed text-muted">{fb.coachingKo}</p>
-
-                  {/* Quiet Text Toggle for Rubric & Reference Summary */}
-                  <div>
-                    <button
-                      type="button"
-                      onClick={() => setShowRubricDetails((v) => !v)}
-                      className="text-xs font-medium text-muted underline underline-offset-4 hover:text-foreground"
-                    >
-                      {showRubricDetails
-                        ? "세부 분석 접기"
-                        : "세부 항목 · 놓친 포인트 · 기준 요약 보기"}
-                    </button>
-
-                    {showRubricDetails && (
-                      <div className="mt-4 space-y-3 border-t border-border/60 pt-4 text-xs leading-relaxed text-muted">
-                        <p>
-                          핵심 반영 {fb.rubricBreakdown.coreCoverage}/5 · 정확성{" "}
-                          {fb.rubricBreakdown.accuracy}/5 · 간결성{" "}
-                          {fb.rubricBreakdown.conciseness}/5 · 문법{" "}
-                          {fb.rubricBreakdown.grammar}/5 · 자연스러움{" "}
-                          {fb.rubricBreakdown.naturalness}/5
-                        </p>
-
-                        {fb.missedPointsKo.length > 0 && (
-                          <div>
-                            <p className="font-semibold text-foreground">보완할 포인트</p>
-                            <ul className="mt-1 list-disc space-y-1 pl-4">
-                              {fb.missedPointsKo.map((m, i) => (
-                                <li key={i}>{m}</li>
-                              ))}
-                            </ul>
-                          </div>
-                        )}
-
-                        {fb.strengthsKo.length > 0 && (
-                          <div>
-                            <p className="font-semibold text-foreground">잘 짚은 점</p>
-                            <ul className="mt-1 list-disc space-y-1 pl-4">
-                              {fb.strengthsKo.map((s, i) => (
-                                <li key={i}>{s}</li>
-                              ))}
-                            </ul>
-                          </div>
-                        )}
-
-                        {article.referencePoints && (
-                          <div className="space-y-1.5 border-t border-border/60 pt-3">
-                            <p>
-                              <strong className="text-foreground">중심 주장: </strong>
-                              {article.referencePoints.centralThesis}
-                            </p>
-                            <p>
-                              <strong className="text-foreground">기준 요약: </strong>
-                              {article.referencePoints.modelSummary}
-                            </p>
-                          </div>
-                        )}
-
-                        {outputs.length > 1 && (
-                          <div className="space-y-2 border-t border-border/60 pt-3">
-                            <p className="font-semibold text-foreground">
-                              이전 제출 ({outputs.length - 1}회)
-                            </p>
-                            {outputs.slice(1).map((prevOut) => (
-                              <p key={prevOut.id}>
-                                <span className="text-foreground">
-                                  [{OUTPUT_TYPE_LABELS_KO[prevOut.outputType]}
-                                  {prevOut.feedback
-                                    ? ` ${prevOut.feedback.comprehensionScore}/${prevOut.feedback.expressionScore}`
-                                    : ""}
-                                  ]
-                                </span>{" "}
-                                {prevOut.content}
-                              </p>
-                            ))}
-                          </div>
-                        )}
-                      </div>
-                    )}
-                  </div>
-                </>
-              )}
-            </>
           ) : null}
+
+          {outputTracks.map((track, idx) => (
+            <div
+              key={track.latest.id}
+              className={
+                idx > 0 || pendingSubmission || failedSubmission
+                  ? "border-t border-border/60 pt-7"
+                  : undefined
+              }
+            >
+              <OutputFeedbackBlock
+                output={track.latest}
+                history={track.history}
+                referencePoints={article.referencePoints}
+                onRewrite={() => openRewrite(track.latest)}
+                secondaryAction={
+                  track.type === "thesis" && !hasSummary
+                    ? { label: "전체 요약 쓰기", onClick: () => openNewTrack("summary") }
+                    : track.type === "summary" && !hasThesis
+                      ? { label: "한 줄 핵심 쓰기", onClick: () => openNewTrack("thesis") }
+                      : undefined
+                }
+              />
+            </div>
+          ))}
         </section>
       )}
 

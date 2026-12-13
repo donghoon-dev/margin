@@ -58,3 +58,4 @@
 - Diagnosed odd Japanese line breaks in the reader: not a paste problem (`splitParagraphs` already joins wrapped lines) but the global Korean `word-break: keep-all` applied to Japanese. Fixed with `:lang(ja)` rules.
 - Rejected scraping Naver's dictionary for JLPT levels (no public API, terms, opaque entry ids); added `사전 ↗` search links instead and recorded open-data stars as an Open Decision.
 - Shipped **`v0.7.0`**: AI topic + Korean headline archive labels with batched backfill, readable `이해/표현` scores and reading time in the archive list (27/27 tests passing) ([ADR 0008](./adr/0008-ai-archive-labels-and-dictionary-links.md)).
+- Fixed the reader hiding the one-line thesis after a full summary was graded (only the newest output was rendered); shipped **`v0.7.1`** with per-track feedback blocks.
